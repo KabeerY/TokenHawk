@@ -12,7 +12,7 @@ The dump is valuable reconnaissance, but its proposed architecture and model cho
 
 As of 2026-07-13, experiments are stopped and submission hardening is active:
 
-- Production route: certified deterministic math/logic/debug families, Qwen3.5-2B Q5 local code, one indexed MiniMax M3 residue call, then zero-scored local/deterministic format repair.
+- Production route: certified deterministic math/logic/debug families, one indexed MiniMax M3 residue call including ordinary code generation, then Qwen3.5-2B Q5 plus deterministic zero-scored format repair.
 - Kimi K2.7 is excluded from normal production: it matched MiniMax on the paired code set while using more tokens, lost the logic comparison, and failed the summary batch protocol.
 - All 293 local tests pass.
 - Exact `linux/amd64` candidate size is 1,730,412,979 uncompressed bytes, far below the 10 GB compressed limit, and it runs inside 2 CPU / 4 GiB.
@@ -941,9 +941,8 @@ Frozen production architecture:
 ```text
 input batch
   -> certified deterministic math / logic / debug
-  -> Qwen3.5-2B for calibrated code/debug residue
-  -> one indexed MiniMax M3 call for the unresolved residue
-  -> conservative NER/code/summary repair with local code only
+  -> one indexed MiniMax M3 call for all unresolved tasks, including code
+  -> conservative NER and summary repair with local code only
   -> validate, merge, atomically write every task ID
 ```
 

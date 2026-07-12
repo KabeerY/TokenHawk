@@ -6,7 +6,7 @@ The submitted container reads `/input/tasks.json`, writes `/output/results.json`
 
 ## Development status
 
-The complete hybrid path runs in a `linux/amd64` image under the judge's 2 CPU / 4 GiB limits. Certified deterministic paths handle recognized math, logic, and debugging tasks; a bundled Qwen3.5-2B Q5 model handles calibrated local code; one lossless indexed MiniMax M3 batch solves the remaining residue. Strict summary contracts, nested named-event entities, and one narrowly certified interval-adjacency code defect are repaired locally without another scored call.
+The complete hybrid path runs in a `linux/amd64` image under the judge's 2 CPU / 4 GiB limits. Certified deterministic paths handle recognized math, logic, and debugging tasks; one lossless indexed MiniMax M3 batch solves the remaining residue, including ordinary code generation. A bundled Qwen3.5-2B Q5 model is used only for zero-scored summary-format repair. Strict summary contracts and nested named-event entities are repaired locally without another scored call.
 
 The frozen candidate passed all three manual rubric audits with complete schema-valid output and no fallbacks:
 
