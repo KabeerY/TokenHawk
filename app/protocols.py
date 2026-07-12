@@ -360,13 +360,39 @@ def parse_indexed_natural_answers(
         raise ProtocolError("expected task IDs must be non-empty and unique")
     if not isinstance(text, str) or not text.strip():
         raise ProtocolError("response content must be a non-empty string")
-    candidate = _strip_single_code_fence(text)
+    stripped = text.strip()
+    try:
+        candidate = _strip_single_code_fence(text)
+    except ProtocolError:
+        # With exactly one task, some otherwise-correct models return the
+        # requested Python fence directly instead of wrapping it in a JSON
+        # array. Position is still unambiguous, so accept only one complete,
+        # non-JSON code fence. Multi-task batches remain strictly structured.
+        lines = stripped.splitlines()
+        if (
+            len(expected) == 1
+            and len(lines) >= 3
+            and lines[0].strip().casefold() in {"```python", "```py"}
+            and lines[-1].strip() == "```"
+            and "\n".join(lines[1:-1]).strip()
+        ):
+            return (Result(expected[0], stripped),)
+        raise
     try:
         payload = json.loads(candidate)
     except json.JSONDecodeError as exc:
+        # A one-task plain-text response is also positionally lossless. Reject
+        # anything that resembles malformed JSON or an incomplete fence.
+        if (
+            len(expected) == 1
+            and not stripped.startswith(("[", "{", "```"))
+        ):
+            return (Result(expected[0], stripped),)
         raise ProtocolError(
             f"response is not valid JSON at line {exc.lineno}, column {exc.colno}"
         ) from exc
+    if len(expected) == 1 and isinstance(payload, str) and payload.strip():
+        return (Result(expected[0], payload),)
     if not isinstance(payload, list):
         raise ProtocolError("indexed response root must be a JSON array")
     if len(payload) != len(expected):

@@ -143,6 +143,37 @@ class NaturalResponseTests(unittest.TestCase):
             (Result("id-b", "first answer"), Result("id-a", "second\nanswer")),
         )
 
+    def test_single_indexed_response_accepts_unambiguous_raw_answer(self) -> None:
+        code = "```python\ndef second(xs):\n    return sorted(set(xs))[-2]\n```"
+        self.assertEqual(
+            parse_indexed_natural_answers(code, ["code-task"]),
+            (Result("code-task", code),),
+        )
+        self.assertEqual(
+            parse_indexed_natural_answers("A concise final answer.", ["fact"]),
+            (Result("fact", "A concise final answer."),),
+        )
+        self.assertEqual(
+            parse_indexed_natural_answers('"A JSON string answer"', ["fact"]),
+            (Result("fact", "A JSON string answer"),),
+        )
+
+    def test_single_indexed_fallback_rejects_malformed_structure(self) -> None:
+        for text in (
+            '["unterminated',
+            '{"answer":"wrong root"}',
+            "```python\ndef f():\n    return 1",
+            "```javascript\nfunction f() {}\n```",
+        ):
+            with self.subTest(text=text), self.assertRaises(ProtocolError):
+                parse_indexed_natural_answers(text, ["task"])
+
+        with self.assertRaises(ProtocolError):
+            parse_indexed_natural_answers(
+                "```python\ndef f():\n    return 1\n```",
+                ["first", "second"],
+            )
+
     def test_indexed_response_rejects_length_shape_and_blank_answers(self) -> None:
         for text, ids in (
             ('{"0":"answer"}', ["a"]),

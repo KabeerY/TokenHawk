@@ -22,7 +22,7 @@ The local literal phrase matcher intentionally under-scores valid paraphrases, s
 python3 -m pytest
 ```
 
-The suite currently contains 293 deterministic tests. No Fireworks credentials
+The suite currently contains 295 deterministic tests. No Fireworks credentials
 are needed for it.
 
 Docker smoke testing will use the same resource envelope as judging:
