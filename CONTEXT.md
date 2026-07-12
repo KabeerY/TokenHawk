@@ -15,7 +15,7 @@ As of 2026-07-13, experiments are stopped and submission hardening is active:
 - Production route: certified deterministic math/logic/debug families, one indexed MiniMax M3 residue call including ordinary code generation, then Qwen3.5-2B Q5 plus deterministic zero-scored format repair.
 - Kimi K2.7 is excluded from normal production: it matched MiniMax on the paired code set while using more tokens, lost the logic comparison, and failed the summary batch protocol.
 - All 295 local tests pass.
-- Exact `linux/amd64` candidate size is 1,730,412,979 uncompressed bytes, far below the 10 GB compressed limit, and it runs inside 2 CPU / 4 GiB.
+- The `linux/amd64` candidate is about 1.73 GB uncompressed, far below the 10 GB compressed limit, and it runs inside 2 CPU / 4 GiB.
 - Organizer retired 10-task audit: manual 10/10, 1,205 provider tokens, 3.6 seconds.
 - Representative 19-task audit with remote code: manual 19/19, 1,173 provider tokens, 2.8 seconds.
 - Independent 24-task, eight-category stress audit with remote code: manual 22/24, 2,101 provider tokens, 5.2 seconds, or about 1,663 tokens normalized to 19 tasks. This bank was opened for failure analysis and is now development/stress data, not blind evidence.
