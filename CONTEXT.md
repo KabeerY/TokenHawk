@@ -17,9 +17,9 @@ As of 2026-07-13, experiments are stopped and submission hardening is active:
 - All 295 local tests pass.
 - Exact `linux/amd64` candidate size is 1,730,412,979 uncompressed bytes, far below the 10 GB compressed limit, and it runs inside 2 CPU / 4 GiB.
 - Organizer retired 10-task audit: manual 10/10, 1,205 provider tokens, 3.6 seconds.
-- Representative 19-task audit: manual 19/19, 919 provider tokens, 31.8 seconds.
-- Independent 24-task, eight-category stress audit: manual 24/24 after the final conservative surface repair, 1,744 provider tokens, 104 seconds. This bank was opened for failure analysis and is now development/stress data, not blind evidence.
-- The development ledger records 40 known calls and 29,668 provider-reported tokens. Some malformed-response calls did not expose usage to the client, so the Fireworks dashboard remains authoritative for billing totals.
+- Representative 19-task audit with remote code: manual 19/19, 1,173 provider tokens, 2.8 seconds.
+- Independent 24-task, eight-category stress audit with remote code: manual 22/24, 2,101 provider tokens, 5.2 seconds, or about 1,663 tokens normalized to 19 tasks. This bank was opened for failure analysis and is now development/stress data, not blind evidence.
+- The development ledger records 44 known calls and 35,486 provider-reported tokens. Some malformed-response calls did not expose usage to the client, so the Fireworks dashboard remains authoritative for billing totals.
 - Remaining work is packaging only: freeze source, rebuild once, push a public immutable `linux/amd64` tag, pull it cleanly, rerun the mounted I/O contract, then submit that exact reference.
 
 ## 1. User intent and collaboration boundary
@@ -885,11 +885,12 @@ Decided:
 - The live protocol comparison is now decisive: one indexed MiniMax M3 batch used 831 tokens and reached 9/12 on the deliberately literal semantic proxy, versus 1,005 tokens and 3/12 for the natural object protocol. Typed HawkIR used 1,931 tokens, made four calls, and suffered two parser/render failures, so it is rejected for production.
 - MiniMax M3 answer-only mode is selected by the final model-name suffix while preserving the exact injected allowlist value. The explicit `reasoning_effort="none"` request was accepted live; the omitted-control probe exhausted its short output cap in reasoning.
 - Kimi K2.7 Code is not the routine code route: on the same four executable code tasks, both models scored 4/4, while Kimi used 622 tokens and MiniMax used 492. Kimi remains only a possible emergency option.
-- The final candidate's `linux/amd64` 19-task rehearsal under 2 CPU / 4 GiB completed in 31.8 seconds, returned every task with no fallback, and used one 919-token remote call. Manual rubric audit judged 19/19 correct; the local literal proxy again under-scored benign semantic paraphrases.
+- The final candidate's `linux/amd64` 19-task rehearsal under 2 CPU / 4 GiB completed in 2.8 seconds, returned every task with no fallback, and used one 1,173-token remote call including three code tasks. Manual rubric audit judged 19/19 correct; all executable code rubrics passed.
 - The NER rule was tested on all 20 calibration cases at 20/20 strict accuracy. Retired sentiment cases passed 2/2 strictly, and the difficult retired three-bullet summary passed every content and format check in two consecutive calls.
 - Failure-driven stress remediation added certified tail-chunk/nearest-zero/interleave debug solvers, three finite logic families, conservative named Forum/Conference/Summit completion, certified inclusive-adjacency interval repair, strict summary prompt compilation, and zero-scored local/deterministic summary surface repair.
 - A measured second MiniMax summary-repair call is rejected: it cost 1,114 additional tokens and fixed only one of three strict outputs. Fireworks remains a one-call residue solver.
 - An exact offline smoke test caught an uncertified local `second_largest` semantic error, so ordinary code generation now routes through the primary MiniMax batch. A one-task MiniMax code response used a correct raw Python fence rather than the requested array; the decoder now accepts only a complete unambiguous Python fence/plain answer when exactly one task exists, while multi-task and malformed-JSON paths remain strict.
+- A broader comparison/summary completeness instruction is rejected: it raised the 24-task call from 2,101 to 2,261 tokens, did not recover the omitted summary risk, and introduced a double-counting math error. The compact pre-change indexed prompt is frozen.
 
 Open before submission:
 
@@ -919,7 +920,7 @@ Implemented and tested:
 - Certified deterministic paths for recognized multi-step arithmetic, bounded finite-domain logic, and exact AST-level debug repairs. On `dev-v1`, these cover 60/160 tasks: 20/20 math, 20/20 logic, and 20/20 debugging.
 - Fireworks client enforcement of the injected base URL and exact runtime allowlist, with provider-reported `total_tokens` used for accounting and retries limited to explicit safe transient statuses.
 - Three remote protocols: compact natural object answers, lossless indexed arrays whose real task IDs remain local, and category-specific typed HawkIR kernels with deterministic rendering.
-- A hard development ledger capped at 48 calls and 100,000 provider-reported total tokens. It currently records 40 known calls and 29,668 provider-reported tokens; no organizer submission has been spent yet.
+- A hard development ledger capped at 48 calls and 100,000 provider-reported total tokens. It currently records 44 known calls and 35,486 provider-reported tokens; no organizer submission has been spent yet.
 - Balanced remote sampling by category, including semantic-residue samples, so a limited experiment cannot accidentally select one contiguous category from a family-ordered bank.
 - An isolated exact Poisson-binomial gate optimizer for up to 19 tasks plus a bounded fallback. It is deliberately not active in production until local/remote probabilities and token costs are calibrated.
 
@@ -935,7 +936,7 @@ Docker state:
 - The core stdlib-only image is approximately 43.4 MB.
 - The hybrid image is `linux/amd64`, has the correct `python3 -m app.main` entrypoint, and is 1,730,372,696 bytes uncompressed.
 - It embeds the verified 1,435,238,656-byte Qwen model and a pinned llama.cpp image at digest `sha256:84d3d48839dc645bd85affa2738f447179fbda4e356c5b40942cf2a9463fe779`.
-- A combined exact-image smoke test (certified math, logic, debug, plus local code) produced 4/4 schema-valid answers in 32.114 seconds.
+- A combined exact-image smoke test (certified math, logic, debug, plus one remote code task) produced 4/4 schema-valid answers in 1.9 seconds and 283 provider tokens; the code passed independent executable cases.
 
 Frozen production architecture:
 

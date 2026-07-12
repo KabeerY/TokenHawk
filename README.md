@@ -11,8 +11,8 @@ The complete hybrid path runs in a `linux/amd64` image under the judge's 2 CPU /
 The frozen candidate passed all three manual rubric audits with complete schema-valid output and no fallbacks:
 
 - Organizer retired set: 10/10, 1,205 provider tokens, 3.6 seconds.
-- Representative batch: 19/19, 919 provider tokens, 31.8 seconds.
-- Independent eight-category stress set: 24/24 after deterministic surface normalization, 1,744 provider tokens, 104 seconds.
+- Representative batch: 19/19, 1,173 provider tokens, 2.8 seconds.
+- Independent eight-category stress set: 22/24, 2,101 provider tokens, 5.2 seconds; this normalizes to about 1,663 tokens for 19 tasks.
 
 The local literal phrase matcher intentionally under-scores valid paraphrases, so final audits use its objective format/code checks plus manual semantic review. The client selects M3 only from the injected allowlist, sends that exact injected model ID through the injected base URL, and disables M3 reasoning only after live endpoint compatibility measurement.
 
