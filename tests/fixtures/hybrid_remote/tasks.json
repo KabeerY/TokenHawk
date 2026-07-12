@@ -1,0 +1,34 @@
+[
+  {
+    "task_id": "math",
+    "prompt": "A warehouse starts with 2,400 units. In Q1 it sells 37% of stock. In Q2 it restocks 800 units. In Q3 it sells 640 units. How many units remain at the end of Q3?"
+  },
+  {
+    "task_id": "logic",
+    "prompt": "Three friends, Sam, Jo, and Lee, each own a different pet: cat, dog, bird. Sam does not own the bird. Jo owns the dog. Who owns the cat?"
+  },
+  {
+    "task_id": "debug",
+    "prompt": "This function should return the max of a list but has a bug: def get_max(nums): return nums[0]. Find and fix it."
+  },
+  {
+    "task_id": "code",
+    "prompt": "Write Python function clamp(value, low, high) that returns value limited to the inclusive [low, high] range."
+  },
+  {
+    "task_id": "factual",
+    "prompt": "Explain the difference between RAM and ROM in a computer. What is each type used for?"
+  },
+  {
+    "task_id": "sentiment",
+    "prompt": "Classify the sentiment of this review as Positive, Negative, or Neutral and give a one-sentence reason: The delivery was late, but the product works perfectly."
+  },
+  {
+    "task_id": "summary",
+    "prompt": "Summarize in exactly one sentence: Solar power reduces fossil-fuel use, but output varies with weather."
+  },
+  {
+    "task_id": "ner",
+    "prompt": "Extract all named entities and label each as PERSON, ORGANIZATION, LOCATION, or DATE: Maria Sanchez joined Fireworks AI in Berlin last March."
+  }
+]

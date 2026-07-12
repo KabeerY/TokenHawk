@@ -1,0 +1,88 @@
+{
+  "counts": {
+    "blind": 384,
+    "blind_batches": 20,
+    "blind_tasks_used": 380,
+    "cal": 160,
+    "dev": 160,
+    "retired": 10,
+    "train": 160
+  },
+  "families": {
+    "blind": [
+      "biology_process_contrasts",
+      "counter_reset_debug",
+      "discount_then_tax",
+      "numbered_action_extraction",
+      "rotate_right",
+      "service_tradeoff_sentiment",
+      "sports_transfer_ner",
+      "truth_count_key"
+    ],
+    "cal": [
+      "color_assignment",
+      "constant_speed_distance",
+      "cultural_opening_ner",
+      "dedupe_preserve_order",
+      "earth_energy_concepts",
+      "empty_input_debug",
+      "neutral_report_sentiment",
+      "one_sentence_tradeoff"
+    ],
+    "dev": [
+      "academic_event_ner",
+      "floor_coverage_cost",
+      "numeric_clamp",
+      "physical_system_contrasts",
+      "predicate_inversion_debug",
+      "race_order",
+      "single_polarity_sentiment",
+      "two_sentence_tradeoff"
+    ],
+    "train": [
+      "balanced_product_sentiment",
+      "business_announcement_ner",
+      "computing_comparisons",
+      "early_return_debug",
+      "inventory_sequence",
+      "pet_bijection",
+      "second_largest_distinct",
+      "three_bullet_digest"
+    ]
+  },
+  "files": {
+    "blind-batches-v1.json": {
+      "bytes": 15557,
+      "sha256": "961e80988138f266811d534f50cf39396c166716f0969df7ad43e3e8e9d7950e"
+    },
+    "blind-v1.json": {
+      "bytes": 317169,
+      "sha256": "9e450e3af968f8de87b7dcc1e81fdf0505489ee261a9c85c36c50ecd04cbb300"
+    },
+    "cal-v1.json": {
+      "bytes": 117793,
+      "sha256": "2b100dd043d88aa78f055eaa77293f7f15abab69dc21c693bb2e6a6c4e06454a"
+    },
+    "dev-v1.json": {
+      "bytes": 122190,
+      "sha256": "0b5c17289cafecef675e779061148bccbf937639f097863030ed9dbaf3dadffb"
+    },
+    "public-regression-v1.json": {
+      "bytes": 11997,
+      "sha256": "2f1f0fb5ef969f5b170af3f4ca89131e0729caba03eca7d221a9d1a89c497de9"
+    },
+    "train-v1.json": {
+      "bytes": 128031,
+      "sha256": "c1dd1c9ff8fe236760e2fb3dc784e292f80eac321d60fdf5850705ac39adda41"
+    }
+  },
+  "schema_version": 1,
+  "sealed_at_utc": "2026-07-12T18:36:34.435726+00:00",
+  "seeds": {
+    "blind": 4409,
+    "cal": 3301,
+    "dev": 2207,
+    "train": 1103
+  },
+  "suite_version": "v1"
+}

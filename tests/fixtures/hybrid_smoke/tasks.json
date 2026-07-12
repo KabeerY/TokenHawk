@@ -1,0 +1,18 @@
+[
+  {
+    "task_id": "math",
+    "prompt": "A warehouse starts with 2,400 units. In Q1 it sells 37% of stock. In Q2 it restocks 800 units. In Q3 it sells 640 units. How many units remain at the end of Q3?"
+  },
+  {
+    "task_id": "logic",
+    "prompt": "Three friends, Sam, Jo, and Lee, each own a different pet: cat, dog, bird. Sam does not own the bird. Jo owns the dog. Who owns the cat?"
+  },
+  {
+    "task_id": "debug",
+    "prompt": "This function should return the max of a list but has a bug: def get_max(nums): return nums[0]. Find and fix it."
+  },
+  {
+    "task_id": "code",
+    "prompt": "Write a Python function second_largest(nums) returning the second-largest distinct value. Assume at least two distinct values."
+  }
+]

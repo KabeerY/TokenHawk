@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "source": "AMD Hackathon Judging FAQ and Self-Check Guide, retired Track 1 cases",
+  "tasks": [
+    {
+      "task_id": "T01",
+      "prompt": "Name the three primary colors in the RGB color model and briefly explain why displays use RGB instead of RYB.",
+      "category": "factual_knowledge",
+      "split": "retired",
+      "family_id": "organizer_retired/rgb_color",
+      "gold_answer": "The RGB primary colors are red, green, and blue. Displays use RGB because they emit light and combine it additively, whereas RYB describes subtractive mixing of physical pigments.",
+      "rubric": {
+        "concepts": [
+          {"name": "red", "alternatives": ["red"]},
+          {"name": "green", "alternatives": ["green"]},
+          {"name": "blue", "alternatives": ["blue"]},
+          {"name": "emissive display", "alternatives": ["emit light", "emits light", "emitted light"]},
+          {"name": "additive mixing", "alternatives": ["additive"]},
+          {"name": "RYB pigments", "alternatives": ["physical pigments", "pigment"]},
+          {"name": "subtractive mixing", "alternatives": ["subtractive"]}
+        ]
+      }
+    },
+    {
+      "task_id": "T01b",
+      "prompt": "What is the difference between machine learning and deep learning? Briefly explain how each works.",
+      "category": "factual_knowledge",
+      "split": "retired",
+      "family_id": "organizer_retired/ml_vs_dl",
+      "gold_answer": "Machine learning uses algorithms to learn statistical patterns from data and often depends on manually engineered features. Deep learning is a subset of machine learning that uses multilayer neural networks to learn features automatically from raw data.",
+      "rubric": {
+        "concepts": [
+          {"name": "ML learns patterns", "alternatives": ["learn statistical patterns", "learn patterns from data", "learns patterns from data"]},
+          {"name": "DL subset relation", "alternatives": ["subset of machine learning", "type of machine learning"]},
+          {"name": "multilayer neural networks", "alternatives": ["multilayer neural networks", "multi-layer neural networks", "deep neural networks"]},
+          {"name": "manual feature engineering", "alternatives": ["manual feature engineering", "manually engineered features", "hand-crafted features", "handcrafted features"]},
+          {"name": "automatic feature learning", "alternatives": ["learn features automatically", "automatically extracts features", "automatic feature extraction", "automatically learn features"]}
+        ]
+      }
+    },
+    {
+      "task_id": "T01c",
+      "prompt": "Explain the difference between RAM and ROM in a computer. What is each type used for?",
+      "category": "factual_knowledge",
+      "split": "retired",
+      "family_id": "organizer_retired/ram_vs_rom",
+      "gold_answer": "RAM is fast, volatile working memory that temporarily stores active programs and data. ROM is non-volatile memory used to retain permanent firmware or BIOS instructions.",
+      "rubric": {
+        "concepts": [
+          {"name": "RAM volatile", "alternatives": ["RAM is fast, volatile", "RAM is volatile", "volatile RAM"]},
+          {"name": "RAM active temporary use", "alternatives": ["temporarily stores active programs and data", "temporary storage of active programs and data", "working memory"]},
+          {"name": "ROM nonvolatile", "alternatives": ["ROM is non-volatile", "ROM is nonvolatile", "non-volatile ROM", "nonvolatile ROM"]},
+          {"name": "ROM firmware use", "alternatives": ["firmware", "BIOS"]}
+        ]
+      }
+    },
+    {
+      "task_id": "T02",
+      "prompt": "A warehouse starts with 2,400 units. In Q1 it sells 37% of stock. In Q2 it restocks 800 units. In Q3 it sells 640 units. How many units remain at the end of Q3?",
+      "category": "mathematical_reasoning",
+      "split": "retired",
+      "family_id": "organizer_retired/sequential_inventory",
+      "gold_answer": "1,672 units remain: 37% of 2,400 is 888, so 2,400 - 888 + 800 - 640 = 1,672.",
+      "rubric": {
+        "numbers": [{"value": "1672", "label": "units remaining"}]
+      }
+    },
+    {
+      "task_id": "T02b",
+      "prompt": "A recipe requires 3/4 cup of sugar for 12 cookies. How much sugar is needed for 30 cookies? If sugar costs $2.40 per cup, what is the total cost of sugar for 30 cookies?",
+      "category": "mathematical_reasoning",
+      "split": "retired",
+      "family_id": "organizer_retired/recipe_scaling",
+      "gold_answer": "Thirty cookies require 1.875 cups of sugar, and at $2.40 per cup the sugar costs $4.50.",
+      "rubric": {
+        "numbers": [
+          {"value": "1.875", "label": "cups", "tolerance": "0.005"},
+          {"value": "4.50", "label": "cost", "tolerance": "0.005"}
+        ]
+      }
+    },
+    {
+      "task_id": "T03",
+      "prompt": "Classify the sentiment of this customer review as Positive, Negative, or Neutral and give a one-sentence reason: 'The product arrived two days late and the packaging was damaged, but the item worked perfectly and customer support resolved my complaint within an hour.'",
+      "category": "sentiment_classification",
+      "split": "retired",
+      "family_id": "organizer_retired/balanced_product_review",
+      "gold_answer": "Neutral — although delivery was late and the packaging was damaged, the item worked perfectly and support resolved the complaint quickly.",
+      "rubric": {
+        "accepted_labels": ["mixed", "neutral", "positive"],
+        "negative_evidence": [
+          {"name": "late delivery", "alternatives": ["late", "delayed"]},
+          {"name": "damaged packaging", "alternatives": ["damaged", "packaging damage"]}
+        ],
+        "positive_evidence": [
+          {"name": "working item", "alternatives": ["worked perfectly", "item worked", "product worked"]},
+          {"name": "responsive support", "alternatives": ["support resolved", "resolved the complaint", "responsive support"]}
+        ],
+        "format": {"sentence_count": 1}
+      }
+    },
+    {
+      "task_id": "T03b",
+      "prompt": "Classify the sentiment of this tweet as Positive, Negative, or Neutral and give a one-sentence reason: 'Just got my order. Box was dented and the manual was missing, but honestly the device itself is flawless and set up in under 5 minutes.'",
+      "category": "sentiment_classification",
+      "split": "retired",
+      "family_id": "organizer_retired/balanced_device_tweet",
+      "gold_answer": "Neutral — the dented box and missing manual were drawbacks, but the device was flawless and set up very quickly.",
+      "rubric": {
+        "accepted_labels": ["mixed", "neutral", "positive"],
+        "negative_evidence": [
+          {"name": "dented box", "alternatives": ["dented", "damaged box"]},
+          {"name": "missing manual", "alternatives": ["missing manual", "manual was missing"]}
+        ],
+        "positive_evidence": [
+          {"name": "flawless device", "alternatives": ["flawless", "device worked perfectly"]},
+          {"name": "fast setup", "alternatives": ["set up very quickly", "fast setup", "under 5 minutes", "under five minutes"]}
+        ],
+        "format": {"sentence_count": 1}
+      }
+    },
+    {
+      "task_id": "T04",
+      "prompt": "Summarize the following passage in exactly two sentences:\n\n'Machine learning is increasingly deployed in healthcare for diagnosis, treatment planning, and patient monitoring. These systems analyse medical images, predict patient deterioration, and spot patterns in electronic health records that might be missed by human clinicians. However, concerns remain about model interpretability, data privacy, liability when errors occur, and the potential for algorithmic bias to worsen existing healthcare disparities. Regulatory frameworks are still catching up with the pace of deployment, creating uncertainty for healthcare providers and technology developers alike.'",
+      "category": "text_summarization",
+      "split": "retired",
+      "family_id": "organizer_retired/two_sentence_balanced_summary",
+      "gold_answer": "Machine learning supports healthcare diagnosis, treatment planning, and monitoring through image analysis, deterioration prediction, and record pattern detection. Its deployment also raises interpretability, privacy, liability, bias, and regulatory-lag concerns.",
+      "rubric": {
+        "concepts": [
+          {"name": "clinical opportunity", "alternatives": ["healthcare diagnosis", "clinical tasks", "diagnosis, treatment planning, and monitoring"]},
+          {"name": "analysis or prediction", "alternatives": ["image analysis", "deterioration prediction", "pattern detection", "medical images"]},
+          {"name": "interpretability", "alternatives": ["interpretability"]},
+          {"name": "privacy", "alternatives": ["privacy"]},
+          {"name": "liability", "alternatives": ["liability"]},
+          {"name": "bias", "alternatives": ["bias", "disparities"]},
+          {"name": "regulatory lag", "alternatives": ["regulatory lag", "regulation", "regulatory"]}
+        ],
+        "format": {"sentence_count": 2}
+      }
+    },
+    {
+      "task_id": "T04b",
+      "prompt": "Summarize the following passage in exactly three bullet points, each no longer than 15 words:\n\n'Remote work has transformed how companies operate globally. Employees gain flexibility and reduced commute times, leading to reported improvements in work-life balance. However, challenges persist around collaboration, company culture, and the blurring of personal and professional boundaries. Organisations are responding by investing in digital collaboration tools and rethinking office space as a hub for social and creative work rather than daily attendance.'",
+      "category": "text_summarization",
+      "split": "retired",
+      "family_id": "organizer_retired/three_bullet_constrained_summary",
+      "gold_answer": "- Remote work improves flexibility, commuting time, and work-life balance.\n- Collaboration, culture, and blurred personal-professional boundaries remain challenging.\n- Organisations invest in digital tools and repurpose offices as social, creative hubs.",
+      "rubric": {
+        "concepts": [
+          {"name": "benefits", "alternatives": ["flexibility", "work-life balance", "commuting time"]},
+          {"name": "challenges", "alternatives": ["collaboration", "culture", "boundaries"]},
+          {"name": "organizational response", "alternatives": ["digital tools", "collaboration tools", "repurpose offices", "office"]}
+        ],
+        "format": {"bullet_count": 3, "max_words_per_bullet": 15}
+      }
+    },
+    {
+      "task_id": "T05",
+      "prompt": "Extract all named entities from the following text and label each as PERSON, ORGANIZATION, LOCATION, or DATE:\n\n'On March 15 2023, Sundar Pichai announced that Google would open a new AI research lab in Zurich, partnering with ETH Zurich to focus on large language model safety.'",
+      "category": "named_entity_recognition",
+      "split": "retired",
+      "family_id": "organizer_retired/typed_entities",
+      "gold_answer": "March 15 2023 (DATE); Sundar Pichai (PERSON); Google (ORGANIZATION); Zurich (LOCATION); ETH Zurich (ORGANIZATION)",
+      "rubric": {
+        "entities": [
+          {"text": "Sundar Pichai", "entity_type": "PERSON"},
+          {"text": "March 15 2023", "entity_type": "DATE"},
+          {"text": "Google", "entity_type": "ORGANIZATION"},
+          {"text": "Zurich", "entity_type": "LOCATION"},
+          {"text": "ETH Zurich", "entity_type": "ORGANIZATION"}
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "filename": "Qwen3.5-4B-UD-Q3_K_XL.gguf",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-UD-Q3_K_XL.gguf",
+      "bytes": 2436420768,
+      "sha256": "1874727e4bb6ac23fd0cd134ac6562d2759fe44f37fa68c55197b36526da4e37",
+      "verified_against": "Hugging Face LFS oid",
+      "status": "rejected",
+      "rejection": "99.75% of 4 GiB after one request at 2K context; factual probe failed"
+    },
+    {
+      "filename": "Qwen3.5-2B-Q5_K_M.gguf",
+      "source": "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/main/Qwen3.5-2B-Q5_K_M.gguf",
+      "bytes": 1435238656,
+      "sha256": "1885b3a9195f8cc09da9a7a7a75afdc1e8d5cbf9fc4a499c3961dddea37098ac",
+      "verified_against": "Hugging Face LFS oid",
+      "status": "selected_code_only",
+      "measurements": {
+        "native_cgroup_steady_memory_gib": 2.859,
+        "native_cgroup_high_water_after_100_requests_gib": 3.583,
+        "code_generation_initial": "60/60 across train, dev, and cal families on the native development runtime",
+        "linux_amd64_code_stress_before_prompt_tightening": "3/4 executable suites; 99.301 seconds; 777 local completion tokens",
+        "linux_amd64_code_stress_after_prompt_tightening": "4/4 executable suites; 36.963 seconds; 200 local completion tokens; exit 0 under 2 CPU and 4 GiB",
+        "named_entity_recognition": "20/20 dev, 0/20 cal; rejected",
+        "sentiment_hawkir": "20/20 dev, 6/20 cal; rejected",
+        "factual": "failed initial probe and 0/4 dev",
+        "summarization": "1/4 dev"
+      }
+    }
+  ],
+  "llama_cpp": {
+    "image": "ghcr.io/ggml-org/llama.cpp@sha256:84d3d48839dc645bd85affa2738f447179fbda4e356c5b40942cf2a9463fe779",
+    "version": "9976",
+    "commit": "e3546c794"
+  }
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "task_id": "code-1",
+    "prompt": "Write Python function second_largest(nums) returning the second-largest distinct value. Assume at least two distinct values."
+  },
+  {
+    "task_id": "code-2",
+    "prompt": "Write Python function clamp(value, low, high) that returns value limited to the inclusive [low, high] range."
+  },
+  {
+    "task_id": "code-3",
+    "prompt": "Write Python function rotate_right(values, k) returning a new list rotated right by k positions. Handle empty lists and k larger than the length."
+  },
+  {
+    "task_id": "code-4",
+    "prompt": "Write Python function dedupe(values) that removes duplicates while preserving first-occurrence order."
+  }
+]

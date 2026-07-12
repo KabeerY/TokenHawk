@@ -1,0 +1,30 @@
+FROM ghcr.io/ggml-org/llama.cpp@sha256:84d3d48839dc645bd85affa2738f447179fbda4e356c5b40942cf2a9463fe779
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        python3-minimal \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    LD_LIBRARY_PATH=/app \
+    TOKENHAWK_INPUT_PATH=/input/tasks.json \
+    TOKENHAWK_OUTPUT_PATH=/output/results.json \
+    TOKENHAWK_MODE=auto \
+    TOKENHAWK_LLAMA_SERVER=/app/llama-server \
+    TOKENHAWK_LOCAL_MODEL_PATH=/opt/tokenhawk/models/model.gguf \
+    TOKENHAWK_LOCAL_THREADS=2 \
+    TOKENHAWK_LOCAL_CONTEXT=4096 \
+    TOKENHAWK_LOCAL_ENABLE_THINKING=false \
+    TOKENHAWK_LOCAL_TEMPERATURE=0 \
+    TOKENHAWK_LOCAL_TRUST=code_generation,code_debugging \
+    TOKENHAWK_MODEL_PREFERENCES=minimax-m3 \
+    TOKENHAWK_REMOTE_PROTOCOL=indexed
+
+WORKDIR /opt/tokenhawk
+
+COPY app ./app
+COPY models/Qwen3.5-2B-Q5_K_M.gguf ./models/model.gguf
+
+ENTRYPOINT ["python3", "-m", "app.main"]

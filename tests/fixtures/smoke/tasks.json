@@ -1,0 +1,10 @@
+[
+  {
+    "task_id": "smoke-factual",
+    "prompt": "Explain the difference between RAM and ROM."
+  },
+  {
+    "task_id": "smoke-math",
+    "prompt": "A warehouse starts with 240 items. It sells 15% of stock. How many items remain?"
+  }
+]

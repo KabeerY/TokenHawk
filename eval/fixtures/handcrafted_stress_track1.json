@@ -1,0 +1,445 @@
+{
+  "schema_version": 1,
+  "source": "Hand-authored TokenHawk Track 1 holdout; independent challenge families",
+  "tasks": [
+    {
+      "task_id": "HH-F01",
+      "prompt": "A metal spoon and a wooden spoon have been in the same room overnight. Why does the metal spoon feel colder when you touch it even though both are at room temperature?",
+      "category": "factual_knowledge",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/thermal_sensation",
+      "rubric": {
+        "concepts": [
+          {"name": "same temperature", "alternatives": ["same temperature", "same room temperature", "both are at room temperature", "equal temperature"]},
+          {"name": "metal conducts heat better", "alternatives": ["metal is a better conductor", "metal conducts heat better", "higher thermal conductivity"]},
+          {"name": "faster heat transfer from hand", "alternatives": ["draws heat from your hand faster", "transfers heat away from your hand faster", "heat leaves your hand faster", "conducts heat away faster"]},
+          {"name": "sensation reflects heat flow", "alternatives": ["rate of heat transfer", "heat flow rather than temperature", "sensation of cold"]}
+        ]
+      },
+      "gold_answer": "Both spoons are at the same room temperature, but metal has higher thermal conductivity and draws heat from your hand faster than wood. The cold sensation therefore reflects the rate of heat transfer, not a lower spoon temperature.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-F02",
+      "prompt": "What protection does HTTPS add to ordinary HTTP, and what role does a website's digital certificate play?",
+      "category": "factual_knowledge",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/https_security",
+      "rubric": {
+        "concepts": [
+          {"name": "TLS encryption", "alternatives": ["TLS encryption", "encrypted with TLS", "encrypts traffic", "encrypting traffic", "encrypted connection"]},
+          {"name": "confidentiality", "alternatives": ["prevents eavesdropping", "confidentiality", "cannot easily read the traffic"]},
+          {"name": "integrity", "alternatives": ["integrity", "detects tampering", "prevents undetected tampering"]},
+          {"name": "certificate identity binding", "alternatives": ["binds the domain to a public key", "binds the site's domain to a public key", "links the domain to a public key", "verifies the server's identity", "authenticates the website"]},
+          {"name": "certificate trust", "alternatives": ["trusted certificate authority", "certificate authority", "trusted CA"]}
+        ]
+      },
+      "gold_answer": "HTTPS carries HTTP through TLS, encrypting traffic for confidentiality and protecting its integrity against undetected tampering. A certificate issued or vouched for by a trusted certificate authority binds the site's domain to a public key so the browser can authenticate the server.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-F03",
+      "prompt": "Briefly distinguish a vaccine from an antibiotic: when is each used and how does each work?",
+      "category": "factual_knowledge",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/vaccine_vs_antibiotic",
+      "rubric": {
+        "concepts": [
+          {"name": "vaccine trains immunity", "alternatives": ["trains the immune system", "primes the immune system", "teaches the immune system", "stimulates immune memory"]},
+          {"name": "vaccine prevention", "alternatives": ["prevents disease", "prevent infection", "before exposure", "preventive"]},
+          {"name": "antibiotic treats bacteria", "alternatives": ["treat bacterial infections", "treats bacterial infections", "kill or inhibit bacteria", "acts against bacteria"]},
+          {"name": "antibiotics not antiviral", "alternatives": ["do not work against viruses", "does not work against viruses", "not effective against viruses", "cannot treat viral infections"]}
+        ]
+      },
+      "gold_answer": "A vaccine is usually preventive: it trains the immune system and builds immune memory before later exposure to a pathogen. An antibiotic treats bacterial infections by killing bacteria or inhibiting their growth, and it does not work against viruses.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-M01",
+      "prompt": "A software plan costs $18.00 per month. A customer receives a 25% discount, then pays 8% sales tax on the discounted price. What is the final monthly charge? Show the calculation briefly.",
+      "category": "mathematical_reasoning",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/discount_then_tax",
+      "rubric": {
+        "numbers": [
+          {"value": "13.50", "label": "discounted subtotal", "tolerance": "0.005"},
+          {"value": "14.58", "label": "final charge", "tolerance": "0.005"}
+        ]
+      },
+      "gold_answer": "The discounted price is $18.00 x 0.75 = $13.50, and tax makes the final charge $13.50 x 1.08 = $14.58.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-M02",
+      "prompt": "A tank initially contains 120 litres. A pump adds 18 litres per minute for 35 minutes. During the final 20 minutes, a leak simultaneously drains 4 litres per minute. How many litres are in the tank at the end?",
+      "category": "mathematical_reasoning",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/overlapping_rates",
+      "rubric": {
+        "numbers": [
+          {"value": "630", "label": "amount pumped"},
+          {"value": "80", "label": "amount leaked"},
+          {"value": "670", "label": "final volume"}
+        ]
+      },
+      "gold_answer": "The pump adds 18 x 35 = 630 litres and the leak removes 4 x 20 = 80 litres, so the tank ends with 120 + 630 - 80 = 670 litres.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-M03",
+      "prompt": "A 640-square-metre community garden uses 35% of its area for vegetables. The remaining area is divided equally between flowers and paths. How many square metres are used for flowers?",
+      "category": "mathematical_reasoning",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/remainder_partition",
+      "rubric": {
+        "numbers": [
+          {"value": "416", "label": "remaining area"},
+          {"value": "208", "label": "flower area"}
+        ]
+      },
+      "gold_answer": "After vegetables, 65% remains: 640 x 0.65 = 416 square metres. Half of that is 416 / 2 = 208 square metres for flowers.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-SN01",
+      "prompt": "Classify the sentiment as Positive, Negative, or Neutral and give a one-sentence reason: 'We waited forty minutes for a table, but dinner was outstanding and our server handled every request with genuine warmth.'",
+      "category": "sentiment_classification",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/balanced_dining_review",
+      "rubric": {
+        "accepted_labels": ["neutral", "positive"],
+        "positive_evidence": [
+          {"name": "outstanding food", "alternatives": ["dinner was outstanding", "outstanding dinner", "excellent food", "great food"]},
+          {"name": "warm service", "alternatives": ["genuine warmth", "warm service", "helpful server", "server handled every request"]}
+        ],
+        "negative_evidence": [
+          {"name": "long wait", "alternatives": ["waited forty minutes", "forty-minute wait", "40 minute wait", "long wait", "slow seating"]}
+        ],
+        "format": {"sentence_count": 1}
+      },
+      "gold_answer": "Neutral - the forty-minute wait was frustrating, but the outstanding dinner and server's genuine warmth made the overall experience favorable.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-SN02",
+      "prompt": "Classify the sentiment as Positive, Negative, or Neutral and give a one-sentence reason: 'The headphones look sturdy, yet they disconnect every morning and support has ignored all three of my messages.'",
+      "category": "sentiment_classification",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/negative_reliability_review",
+      "rubric": {
+        "accepted_labels": ["negative"],
+        "positive_evidence": [
+          {"name": "sturdy appearance", "alternatives": ["look sturdy", "sturdy appearance", "sturdy design"]}
+        ],
+        "negative_evidence": [
+          {"name": "repeated disconnections", "alternatives": ["disconnect every morning", "repeated disconnections", "keeps disconnecting", "unreliable connection"]},
+          {"name": "ignored support messages", "alternatives": ["support has ignored", "ignored messages", "no support response", "support never replied"]}
+        ],
+        "format": {"sentence_count": 1}
+      },
+      "gold_answer": "Negative - despite their sturdy appearance, the headphones disconnect every morning and support has ignored repeated messages.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-SN03",
+      "prompt": "Classify the sentiment as Positive, Negative, or Neutral and give a one-sentence reason: 'Setup confused me on the first day, but since then the scheduling tool has been reliable and saves our team hours each week.'",
+      "category": "sentiment_classification",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/positive_recovery_review",
+      "rubric": {
+        "accepted_labels": ["positive"],
+        "positive_evidence": [
+          {"name": "reliable tool", "alternatives": ["has been reliable", "tool is now reliable", "reliable tool", "works reliably"]},
+          {"name": "time savings", "alternatives": ["saves our team hours", "saves the team hours", "saves hours", "time savings"]}
+        ],
+        "negative_evidence": [
+          {"name": "confusing setup", "alternatives": ["setup confused", "setup was initially confusing", "confusing setup", "initial setup was difficult"]}
+        ],
+        "format": {"sentence_count": 1}
+      },
+      "gold_answer": "Positive - although setup was initially confusing, the tool is now reliable and saves the team hours every week.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-SU01",
+      "prompt": "Summarize the passage in exactly two numbered points, each no longer than 18 words:\n\n'Urban trees can lower neighborhood temperatures, absorb stormwater, filter air pollution, and provide habitat. Yet planting programs fail when cities neglect watering and pruning, choose species poorly suited to future heat, or allow roots to conflict with pipes and pavements. Successful programs budget for long-term maintenance and match species to local conditions.'",
+      "category": "text_summarization",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/two_numbered_urban_trees",
+      "rubric": {
+        "concepts": [
+          {"name": "environmental benefits", "alternatives": ["cool neighborhoods", "lower neighborhood temperatures", "absorb stormwater", "improve air quality", "filter air pollution"]},
+          {"name": "maintenance requirement", "alternatives": ["fund maintenance", "long-term maintenance", "watering and pruning"]},
+          {"name": "species selection", "alternatives": ["resilient species", "match species", "species to local conditions"]},
+          {"name": "infrastructure conflict", "alternatives": ["damaging infrastructure", "roots", "pipes and pavements"]}
+        ],
+        "format": {"numbered_item_count": 2, "max_words_per_numbered_item": 18}
+      },
+      "gold_answer": "1. Urban trees cool neighborhoods, absorb stormwater, and improve air quality.\n2. Cities must fund maintenance, choose resilient species, and prevent roots from damaging infrastructure.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-SU02",
+      "prompt": "Summarize the passage in exactly 25 words and one sentence:\n\n'About one third of household food is discarded in many wealthy countries. Families can cut waste by checking cupboards before shopping, planning meals, storing produce correctly, freezing surplus portions, and turning leftovers into new dishes. These habits reduce grocery bills and also avoid the land, water, energy, and methane emissions associated with wasted food.'",
+      "category": "text_summarization",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/exact_word_food_waste",
+      "rubric": {
+        "concepts": [
+          {"name": "meal planning", "alternatives": ["planning meals", "meal planning", "checking cupboards"]},
+          {"name": "storage", "alternatives": ["storing ingredients correctly", "storing produce correctly", "proper storage", "freezing"]},
+          {"name": "leftover reuse", "alternatives": ["reusing leftovers", "turning leftovers", "use leftovers"]},
+          {"name": "money savings", "alternatives": ["saves money", "reduce grocery bills", "lower grocery bills"]},
+          {"name": "environmental benefit", "alternatives": ["lowering landfill emissions", "reduce emissions", "methane emissions", "wasted resources"]}
+        ],
+        "format": {"sentence_count": 1, "exact_total_words": 25}
+      },
+      "gold_answer": "Households can reduce food waste by planning meals, storing ingredients correctly, and reusing leftovers, which saves money while lowering landfill emissions and wasted resources overall.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-SU03",
+      "prompt": "Summarize the passage in exactly three sentences and no more than 55 words:\n\n'Small libraries hold rare local newspapers that are deteriorating and can only be consulted in person. Many are digitizing these collections with volunteer scanning teams and software that improves faded images and creates searchable text. Progress is slow because staff must verify dates, names, page order, copyright status, and descriptive metadata. Once published, the archives preserve community history and let distant researchers consult fragile material without handling it.'",
+      "category": "text_summarization",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/three_sentence_digitization",
+      "rubric": {
+        "concepts": [
+          {"name": "fragile local archives", "alternatives": ["rare local newspapers", "deteriorating", "fragile collections"]},
+          {"name": "digitization method", "alternatives": ["volunteers scan", "volunteer scanning", "software improves images", "searchable text"]},
+          {"name": "verification challenge", "alternatives": ["copyright checks", "metadata cleanup", "verify dates", "page order"]},
+          {"name": "preservation", "alternatives": ["protect community history", "preserve community history", "preserve local history"]},
+          {"name": "remote access", "alternatives": ["distant researchers", "remote access", "without handling the originals"]}
+        ],
+        "format": {"sentence_count": 3, "max_total_words": 55}
+      },
+      "gold_answer": "Small libraries are digitizing rare local newspapers that are deteriorating and difficult to access. Volunteers scan pages while software improves images and searchable text, but copyright checks and metadata cleanup slow progress. The projects protect community history and let distant researchers use fragile collections without handling the originals.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-N01",
+      "prompt": "Extract every named entity and label it PERSON, ORGANIZATION, LOCATION, or DATE:\n\n'On 8 October 2024, Leila Haddad said Atlas Robotics would open a testing centre in Rabat with Mohammed VI Polytechnic University.'",
+      "category": "named_entity_recognition",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/rabat_robotics_entities",
+      "rubric": {
+        "entities": [
+          {"text": "8 October 2024", "entity_type": "DATE"},
+          {"text": "Leila Haddad", "entity_type": "PERSON"},
+          {"text": "Atlas Robotics", "entity_type": "ORGANIZATION"},
+          {"text": "Rabat", "entity_type": "LOCATION"},
+          {"text": "Mohammed VI Polytechnic University", "entity_type": "ORGANIZATION"}
+        ]
+      },
+      "gold_answer": "8 October 2024 (DATE); Leila Haddad (PERSON); Atlas Robotics (ORGANIZATION); Rabat (LOCATION); Mohammed VI Polytechnic University (ORGANIZATION)",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-N02",
+      "prompt": "Extract every named entity and label it PERSON, ORGANIZATION, LOCATION, or DATE:\n\n'Priya Nair will represent OceanWatch at the Nairobi Climate Forum in Nairobi on July 6, 2025.'",
+      "category": "named_entity_recognition",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/nairobi_forum_entities",
+      "rubric": {
+        "entities": [
+          {"text": "Priya Nair", "entity_type": "PERSON"},
+          {"text": "OceanWatch", "entity_type": "ORGANIZATION"},
+          {"text": "Nairobi Climate Forum", "entity_type": "ORGANIZATION"},
+          {"text": "Nairobi", "entity_type": "LOCATION"},
+          {"text": "July 6, 2025", "entity_type": "DATE"}
+        ]
+      },
+      "gold_answer": "Priya Nair (PERSON); OceanWatch (ORGANIZATION); Nairobi Climate Forum (ORGANIZATION); Nairobi (LOCATION); July 6, 2025 (DATE)",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-N03",
+      "prompt": "Extract every named entity and label it PERSON, ORGANIZATION, LOCATION, or DATE:\n\n'In December 2022, Diego Morales moved from Northstar Bank's Toronto office to join UNICEF in Geneva.'",
+      "category": "named_entity_recognition",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/career_move_entities",
+      "rubric": {
+        "entities": [
+          {"text": "December 2022", "entity_type": "DATE"},
+          {"text": "Diego Morales", "entity_type": "PERSON"},
+          {"text": "Northstar Bank", "entity_type": "ORGANIZATION"},
+          {"text": "Toronto", "entity_type": "LOCATION"},
+          {"text": "UNICEF", "entity_type": "ORGANIZATION"},
+          {"text": "Geneva", "entity_type": "LOCATION"}
+        ]
+      },
+      "gold_answer": "December 2022 (DATE); Diego Morales (PERSON); Northstar Bank (ORGANIZATION); Toronto (LOCATION); UNICEF (ORGANIZATION); Geneva (LOCATION)",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-D01",
+      "prompt": "This function should return sums of consecutive chunks of a positive size, including a final shorter chunk, but it drops data:\n\ndef chunk_sums(values, size):\n    return [sum(values[i:i + size]) for i in range(0, len(values) - size, size)]\n\nFind the bug and provide a corrected implementation.",
+      "category": "code_debugging",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/debug_chunk_tail",
+      "rubric": {
+        "code": {
+          "function_name": "chunk_sums",
+          "tests": [
+            {"args": [[1, 2, 3, 4, 5], 2], "expected": [3, 7, 5]},
+            {"args": [[], 3], "expected": []},
+            {"args": [[4], 2], "expected": [4]},
+            {"args": [[1, 2, 3, 4], 4], "expected": [10]},
+            {"args": [[1, -1, 2, -2, 5], 2], "expected": [0, 0, 5]}
+          ]
+        }
+      },
+      "gold_answer": "def chunk_sums(values, size):\n    return [sum(values[i:i + size]) for i in range(0, len(values), size)]",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-D02",
+      "prompt": "For a non-empty list of numbers, this function should return the value nearest zero and prefer the positive value on an equal-distance tie, but it is wrong:\n\ndef nearest_to_zero(values):\n    return min(values)\n\nFind the bug and provide a corrected implementation.",
+      "category": "code_debugging",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/debug_nearest_tiebreak",
+      "rubric": {
+        "code": {
+          "function_name": "nearest_to_zero",
+          "tests": [
+            {"args": [[-5, -2, 3]], "expected": -2},
+            {"args": [[-4, 4]], "expected": 4},
+            {"args": [[0, 8]], "expected": 0},
+            {"args": [[-7]], "expected": -7},
+            {"args": [[-3, 3, -1, 1]], "expected": 1}
+          ]
+        }
+      },
+      "gold_answer": "def nearest_to_zero(values):\n    return min(values, key=lambda value: (abs(value), -value))",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-D03",
+      "prompt": "This function should alternate elements from two lists and then append any leftovers from the longer list, but zip truncates the result:\n\ndef interleave(left, right):\n    return [value for pair in zip(left, right) for value in pair]\n\nFind the bug and provide a corrected implementation.",
+      "category": "code_debugging",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/debug_interleave_remainder",
+      "rubric": {
+        "code": {
+          "function_name": "interleave",
+          "tests": [
+            {"args": [[1, 2], ["a", "b"]], "expected": [1, "a", 2, "b"]},
+            {"args": [[1, 2, 3], ["x"]], "expected": [1, "x", 2, 3]},
+            {"args": [[], [4, 5]], "expected": [4, 5]},
+            {"args": [[1], []], "expected": [1]},
+            {"args": [[1, 2], ["x", "y", "z"]], "expected": [1, "x", 2, "y", "z"]}
+          ]
+        }
+      },
+      "gold_answer": "def interleave(left, right):\n    result = []\n    limit = max(len(left), len(right))\n    for index in range(limit):\n        if index < len(left):\n            result.append(left[index])\n        if index < len(right):\n            result.append(right[index])\n    return result",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-L01",
+      "prompt": "Four laboratory samples L, K, N, and M are processed once each. M is after K, N is immediately before M, and L is before K. What is the unique processing order?",
+      "category": "logical_reasoning",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/immediate_precedence_order",
+      "rubric": {
+        "ordered_items": ["L", "K", "N", "M"]
+      },
+      "gold_answer": "L, K, N, M",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-L02",
+      "prompt": "Rhea, Sol, and Tari each chose a different drink: cocoa, tea, or water. Rhea did not choose tea, Sol did not choose water, cocoa was not Rhea's drink, and Tari did not choose cocoa. Which drink did each person choose?",
+      "category": "logical_reasoning",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/drink_bijection",
+      "rubric": {
+        "assignments": [["Rhea", "water"], ["Sol", "cocoa"], ["Tari", "tea"]]
+      },
+      "gold_answer": "Rhea = water; Sol = cocoa; Tari = tea.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-L03",
+      "prompt": "A badge was taken by exactly one of Ada, Bram, and Cleo. Four statements were made: (1) 'Bram took it.' (2) 'Cleo took it.' (3) 'The culprit is not Bram.' (4) 'The culprit is not Ada.' Exactly one statement is true. Who took the badge?",
+      "category": "logical_reasoning",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/exactly_one_true_culprit",
+      "rubric": {
+        "assignments": [["culprit", "Ada"]]
+      },
+      "gold_answer": "culprit = Ada.",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+
+    {
+      "task_id": "HH-C01",
+      "prompt": "Write a Python function run_lengths(text) that returns consecutive character runs as (character, count) pairs in order. Return an empty list for an empty string.",
+      "category": "code_generation",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/generate_run_lengths",
+      "rubric": {
+        "code": {
+          "function_name": "run_lengths",
+          "tests": [
+            {"args": [""], "expected": []},
+            {"args": ["aaabbc"], "expected": [["a", 3], ["b", 2], ["c", 1]]},
+            {"args": ["abcd"], "expected": [["a", 1], ["b", 1], ["c", 1], ["d", 1]]},
+            {"args": ["11122"], "expected": [["1", 3], ["2", 2]]},
+            {"args": ["zzzz"], "expected": [["z", 4]]}
+          ]
+        }
+      },
+      "gold_answer": "def run_lengths(text):\n    if not text:\n        return []\n    result = []\n    current = text[0]\n    count = 1\n    for char in text[1:]:\n        if char == current:\n            count += 1\n        else:\n            result.append((current, count))\n            current = char\n            count = 1\n    result.append((current, count))\n    return result",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-C02",
+      "prompt": "Write a Python function merge_ranges(intervals) for unsorted inclusive integer intervals [start, end]. Merge intervals that overlap or touch at adjacent integers, and return sorted [start, end] lists. Return [] for empty input.",
+      "category": "code_generation",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/generate_merge_ranges",
+      "rubric": {
+        "code": {
+          "function_name": "merge_ranges",
+          "tests": [
+            {"args": [[[5, 7], [1, 3], [2, 4], [10, 10]]], "expected": [[1, 7], [10, 10]]},
+            {"args": [[]], "expected": []},
+            {"args": [[[3, 3]]], "expected": [[3, 3]]},
+            {"args": [[[8, 9], [1, 2], [4, 6]]], "expected": [[1, 2], [4, 6], [8, 9]]},
+            {"args": [[[-3, -1], [-1, 2], [5, 6]]], "expected": [[-3, 2], [5, 6]]}
+          ]
+        }
+      },
+      "gold_answer": "def merge_ranges(intervals):\n    if not intervals:\n        return []\n    ordered = sorted(intervals)\n    merged = [[ordered[0][0], ordered[0][1]]]\n    for start, end in ordered[1:]:\n        if start <= merged[-1][1] + 1:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    },
+    {
+      "task_id": "HH-C03",
+      "prompt": "Write a Python function balanced_brackets(text) that returns True when (), [], and {} brackets are correctly nested and matched. Ignore non-bracket characters.",
+      "category": "code_generation",
+      "split": "dev",
+      "family_id": "handcrafted_holdout/generate_balanced_brackets",
+      "rubric": {
+        "code": {
+          "function_name": "balanced_brackets",
+          "tests": [
+            {"args": ["(a[{}])"], "expected": true},
+            {"args": ["([)]"], "expected": false},
+            {"args": ["hello"], "expected": true},
+            {"args": [")("], "expected": false},
+            {"args": ["((x)"], "expected": false},
+            {"args": ["{[()]}"], "expected": true}
+          ]
+        }
+      },
+      "gold_answer": "def balanced_brackets(text):\n    pairs = {')': '(', ']': '[', '}': '{'}\n    openings = set(pairs.values())\n    stack = []\n    for char in text:\n        if char in openings:\n            stack.append(char)\n        elif char in pairs:\n            if not stack or stack.pop() != pairs[char]:\n                return False\n    return not stack",
+      "metadata": {"authorship": "independent", "difficulty": "organizer_like"}
+    }
+  ]
+}
