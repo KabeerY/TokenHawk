@@ -300,6 +300,54 @@ class DeterministicLogicTests(unittest.TestCase):
             with self.subTest(prompt=prompt):
                 self.assertIsNone(solve_deterministic(prompt))
 
+    def test_numbered_truth_count_holder_is_exhaustively_solved(self) -> None:
+        cases = (
+            (
+                "Exactly one of Arlo, Bex, and Cyra has the amber token. "
+                "Statement 1: the amber token is with Arlo. "
+                "Statement 2: the amber token is with Cyra. "
+                "Statement 3: the amber token is not with Bex. "
+                "Exactly 0 of these statements are true. Who has the amber token? "
+                "Answer holder=name.",
+                "holder=Bex",
+            ),
+            (
+                "Exactly one of Dena, Eli, Faro, and Gwen has a map. "
+                "Statement 1: the map is not with Dena. "
+                "Statement 2: the map is not with Eli. "
+                "Statement 3: the map is not with Faro. "
+                "Statement 4: the map is with Gwen. Exactly 4 of these statements "
+                "are true. Who has the map?",
+                "Gwen has the map.",
+            ),
+        )
+        for prompt, expected in cases:
+            with self.subTest(expected=expected):
+                attempt = solve_deterministic(prompt)
+                self.assertIsNotNone(attempt)
+                assert attempt is not None
+                self.assertTrue(attempt.certified)
+                self.assertEqual(attempt.answer, expected)
+
+    def test_numbered_truth_count_holder_fails_closed(self) -> None:
+        unsafe = (
+            "Exactly one of Arlo, Arlo, and Cyra has the token. Statement 1: the "
+            "token is with Arlo. Exactly 1 of these statements are true. Who has "
+            "the token?",
+            "Exactly one of Arlo, Bex, and Cyra has the token. Statement 1: the "
+            "token is with Dara. Exactly 1 of these statements are true. Who has "
+            "the token?",
+            "Exactly one of Arlo, Bex, and Cyra has the token. Statement 1: the "
+            "token is with Arlo. Statement 3: the token is not with Bex. Exactly "
+            "1 of these statements are true. Who has the token?",
+            "Exactly one of Arlo, Bex, and Cyra has the token. Statement 1: the "
+            "token is with Arlo. Statement 2: the token is with Bex. Exactly 1 of "
+            "these statements are true. Who has the token?",
+        )
+        for prompt in unsafe:
+            with self.subTest(prompt=prompt):
+                self.assertIsNone(solve_deterministic(prompt))
+
     def test_exactly_one_true_culprit_is_truth_tabled_exhaustively(self) -> None:
         attempt = solve_deterministic(
             "A badge was taken by exactly one of Ada, Bram, and Cleo. Four "

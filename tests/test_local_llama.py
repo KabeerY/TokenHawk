@@ -8,6 +8,7 @@ from app.classify import Category
 from app.local_llama import (
     LlamaClient,
     LlamaServerConfig,
+    LlamaServerProcess,
     LocalModelError,
     LocalSamplingConfig,
 )
@@ -39,7 +40,9 @@ def test_client_uses_category_prompt_and_bounded_generation():
     )
     client = LlamaClient("http://local/", transport=transport)
     result = client.generate("review", Category.SENTIMENT)
-    assert result.content.startswith("Mixed")
+    assert result.content.startswith("Positive")
+    assert "positive evidence: works" in result.content
+    assert "negative evidence: late" in result.content
     url, payload, timeout = transport.calls[0]
     assert url == "http://local/v1/chat/completions"
     assert payload["max_tokens"] == 80
@@ -48,6 +51,7 @@ def test_client_uses_category_prompt_and_bounded_generation():
     assert payload["seed"] == 1
     assert payload["chat_template_kwargs"] == {"enable_thinking": False}
     assert payload["response_format"]["type"] == "json_schema"
+    assert "lora" not in payload
     assert timeout == 90
 
 
@@ -112,6 +116,56 @@ def test_sampling_config_is_environment_driven_and_strict():
     assert config == LocalSamplingConfig(1.0, 0.9, 12, 1.5, 9, False)
     with pytest.raises(ValueError):
         LocalSamplingConfig.from_env({"TOKENHAWK_LOCAL_TOP_P": "0"})
+
+
+def test_lora_scales_are_environment_driven_and_category_specific():
+    sampling = LocalSamplingConfig.from_env(
+        {
+            "TOKENHAWK_LOCAL_LORA_ADAPTER_ID": "3",
+            "TOKENHAWK_LOCAL_LORA_SCALES": (
+                "factual=0.75,code_generation=1.25,NER=0"
+            ),
+        }
+    )
+    assert sampling.lora_adapter_id == 3
+    assert dict(sampling.lora_scales) == {
+        Category.FACTUAL: 0.75,
+        Category.NER: 0.0,
+        Category.CODE: 1.25,
+    }
+    transport = FakeTransport(
+        {
+            "choices": [{"message": {"content": "answer"}, "finish_reason": "stop"}],
+            "usage": {},
+        }
+    )
+    client = LlamaClient(
+        transport=transport,
+        lora_adapter_id=sampling.lora_adapter_id,
+        lora_scales=dict(sampling.lora_scales),
+    )
+    client.generate("fact", Category.FACTUAL)
+    client.generate("summary", Category.SUMMARY)
+    client.generate("code", Category.CODE)
+    assert transport.calls[0][1]["lora"] == [{"id": 3, "scale": 0.75}]
+    assert "lora" not in transport.calls[1][1]
+    assert transport.calls[2][1]["lora"] == [{"id": 3, "scale": 1.25}]
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"TOKENHAWK_LOCAL_LORA_ADAPTER_ID": "-1"},
+        {"TOKENHAWK_LOCAL_LORA_SCALES": "unknown=1"},
+        {"TOKENHAWK_LOCAL_LORA_SCALES": "factual=1,factual_knowledge=1"},
+        {"TOKENHAWK_LOCAL_LORA_SCALES": "factual=nan"},
+        {"TOKENHAWK_LOCAL_LORA_SCALES": "factual=2.01"},
+        {"TOKENHAWK_LOCAL_LORA_SCALES": "factual"},
+    ],
+)
+def test_lora_environment_rejects_unsafe_values(env):
+    with pytest.raises(ValueError):
+        LocalSamplingConfig.from_env(env)
 
 
 def test_client_rejects_empty_or_malformed_completion():
@@ -198,6 +252,44 @@ def test_server_command_is_resource_bounded_and_has_no_prompt_logs(tmp_path):
     assert command[command.index("-t") + 1] == "2"
     assert command[command.index("-c") + 1] == "4096"
     assert "--log-disable" in command
+    assert "--lora" not in command
+    assert "--lora-init-without-apply" not in command
+
+
+def test_server_adapter_is_optional_inactive_and_environment_driven(tmp_path):
+    adapter = tmp_path / "adapter.gguf"
+    config = LlamaServerConfig.from_env(
+        {"TOKENHAWK_LOCAL_LORA_PATH": f"  {adapter}  "}
+    )
+    assert config.lora_adapter == adapter
+    assert config.command()[-3:] == (
+        "--lora",
+        str(adapter),
+        "--lora-init-without-apply",
+    )
+
+    without_adapter = LlamaServerConfig.from_env(
+        {"TOKENHAWK_LOCAL_LORA_PATH": "   "}
+    )
+    assert without_adapter.lora_adapter is None
+    assert "--lora" not in without_adapter.command()
+
+
+def test_server_rejects_missing_configured_adapter_before_launch(tmp_path):
+    binary = tmp_path / "llama-server"
+    model = tmp_path / "model.gguf"
+    binary.touch()
+    model.touch()
+    process = LlamaServerProcess(
+        LlamaServerConfig(
+            binary=binary,
+            model=model,
+            lora_adapter=tmp_path / "missing-adapter.gguf",
+        )
+    )
+    with pytest.raises(LocalModelError, match="LoRA adapter missing"):
+        process.start()
+    assert process.process is None
 
 
 def test_invalid_server_config_is_rejected():

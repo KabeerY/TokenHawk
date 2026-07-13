@@ -6,30 +6,34 @@ The submitted container reads `/input/tasks.json`, writes `/output/results.json`
 
 ## Development status
 
-The complete hybrid path runs in a `linux/amd64` image under the judge's 2 CPU / 4 GiB limits. Certified deterministic paths handle recognized math, logic, and debugging tasks; one lossless indexed MiniMax M3 batch solves the remaining residue, including ordinary code generation. A bundled Qwen3.5-2B Q5 model is used only for zero-scored summary-format repair. Strict summary contracts and nested named-event entities are repaired locally without another scored call.
+The complete hybrid path runs in a `linux/amd64` image under the judge's 2 CPU / 4 GiB limits. Certified deterministic paths handle recognized math, logic, and debugging tasks; one lossless indexed MiniMax M3 batch solves the remaining residue, including ordinary code generation. A failure-driven v3 LoRA is enabled only for measured sentiment tasks; ambiguous labels or incoherent evidence fail closed to MiniMax. The base Qwen3.5-2B Q5 model remains available for zero-scored summary-format repair. Strict summary contracts and nested named-event entities are repaired locally without another scored call.
 
-The frozen candidate passed all three manual rubric audits with complete schema-valid output and no fallbacks:
+The original frozen candidate passed all three manual rubric audits with complete schema-valid output and no fallbacks:
 
 - Organizer retired set: 10/10, 1,205 provider tokens, 3.6 seconds.
 - Representative batch: 19/19, 1,173 provider tokens, 2.8 seconds.
 - Independent eight-category stress set: 22/24, 2,101 provider tokens, 5.2 seconds; this normalizes to about 1,663 tokens for 19 tasks.
 
+The v3 sentiment challenger preserved a 20/20 calibration score and a 20/20 held-out score. Its exact `linux/amd64` image passed all 10 retired organizer tasks manually under 2 CPU / 4 GiB while reducing the Fireworks residue from 1,205 to 1,003 provider tokens. The previously submitted organizer image independently scored 89.5% (17/19) at 2,651 tokens; that immutable rollback tag remains available.
+
 The local literal phrase matcher intentionally under-scores valid paraphrases, so final audits use its objective format/code checks plus manual semantic review. The client selects M3 only from the injected allowlist, sends that exact injected model ID through the injected base URL, and disables M3 reasoning only after live endpoint compatibility measurement.
 
 ## Submitted image
 
-The immutable public submission image is:
+The immutable public v3 challenger image is:
 
 ```text
-docker.io/kabeer02/tokenhawk:final-7c22f88
+docker.io/kabeer02/tokenhawk:final-v3-84c9ddda
 ```
+
+Rollback image: `docker.io/kabeer02/tokenhawk:final-7c22f88`.
 
 It has a public `linux/amd64` manifest and can be pulled without Docker Hub
 credentials:
 
 ```bash
 docker pull --platform linux/amd64 \
-  docker.io/kabeer02/tokenhawk:final-7c22f88
+  docker.io/kabeer02/tokenhawk:final-v3-84c9ddda
 ```
 
 The image contains the runtime and local model required for evaluation. At
@@ -43,21 +47,21 @@ model IDs are supplied only through the organizer-injected environment.
 python3 -m pytest
 ```
 
-The suite currently contains 295 deterministic tests. No Fireworks credentials
+The suite currently contains 309 deterministic tests. No Fireworks credentials
 are needed for it.
 
 Docker smoke testing uses the same resource envelope as judging:
 
 ```bash
-docker buildx build --platform linux/amd64 -f Dockerfile.hybrid \
-  -t tokenhawk:hybrid --load .
+docker buildx build --platform linux/amd64 -f Dockerfile.lora-v3 \
+  -t tokenhawk:lora-v3 --load .
 docker run --rm --platform linux/amd64 --cpus=2 --memory=4g \
   -v "$PWD/input:/input:ro" \
   -v "$PWD/output:/output" \
   -e FIREWORKS_API_KEY \
   -e FIREWORKS_BASE_URL \
   -e ALLOWED_MODELS \
-  tokenhawk:hybrid
+  tokenhawk:lora-v3
 ```
 
 The final image reads `FIREWORKS_API_KEY`, `FIREWORKS_BASE_URL`, and `ALLOWED_MODELS` from the environment; secrets are never committed or baked into the image.

@@ -108,6 +108,41 @@ def _boolean(source: Mapping[str, str], name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be a boolean")
 
 
+def _lora_scales(
+    source: Mapping[str, str],
+) -> tuple[tuple[Category, float], ...]:
+    raw = source.get("TOKENHAWK_LOCAL_LORA_SCALES", "").strip()
+    if not raw:
+        return ()
+    aliases = {category.name.casefold(): category for category in Category}
+    aliases.update({category.value.casefold(): category for category in Category})
+    parsed: dict[Category, float] = {}
+    for item in raw.split(","):
+        entry = item.strip()
+        if not entry or entry.count("=") != 1:
+            raise ValueError(
+                "TOKENHAWK_LOCAL_LORA_SCALES must use category=scale entries"
+            )
+        name, raw_scale = (part.strip() for part in entry.split("=", 1))
+        category = aliases.get(name.casefold())
+        if category is None:
+            raise ValueError(f"unknown LoRA scale category: {name!r}")
+        if category in parsed:
+            raise ValueError(f"duplicate LoRA scale category: {name!r}")
+        try:
+            scale = float(raw_scale)
+        except ValueError as exc:
+            raise ValueError(f"invalid LoRA scale for {name!r}") from exc
+        if not math.isfinite(scale) or not 0.0 <= scale <= 2.0:
+            raise ValueError(f"LoRA scale for {name!r} must be between 0 and 2")
+        parsed[category] = scale
+    return tuple(
+        (category, parsed[category])
+        for category in Category
+        if category in parsed
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class LocalSamplingConfig:
     temperature: float = 0.0
@@ -116,6 +151,8 @@ class LocalSamplingConfig:
     presence_penalty: float = 0.0
     seed: int = 1
     enable_thinking: bool = False
+    lora_adapter_id: int = 0
+    lora_scales: tuple[tuple[Category, float], ...] = ()
 
     @classmethod
     def from_env(
@@ -137,6 +174,10 @@ class LocalSamplingConfig:
             enable_thinking=_boolean(
                 source, "TOKENHAWK_LOCAL_ENABLE_THINKING", False
             ),
+            lora_adapter_id=_integer(
+                source, "TOKENHAWK_LOCAL_LORA_ADAPTER_ID", 0, 0, 65_535
+            ),
+            lora_scales=_lora_scales(source),
         )
 
 
@@ -225,9 +266,14 @@ def _render_sentiment_kernel(content: str) -> str:
     label = payload["l"]
     if label not in {"Positive", "Negative", "Neutral", "Mixed"}:
         raise LocalModelError("invalid sentiment label")
+    # Track 1 asks for Positive/Negative/Neutral. The organizer explicitly
+    # accepts Positive for balanced reviews, while the fine-tune sometimes
+    # emits its internal Mixed label. Normalize that label at the free local
+    # boundary without dropping either evidence side.
+    visible_label = "Positive" if label == "Mixed" else label
     try:
         return render_sentiment(
-            label,
+            visible_label,
             positive=_evidence_list(payload["p"], "p"),
             negative=_evidence_list(payload["n"], "n"),
             neutral=_evidence_list(payload["u"], "u"),
@@ -249,6 +295,8 @@ class LlamaClient:
         presence_penalty: float = 0.0,
         seed: int = 1,
         enable_thinking: bool = False,
+        lora_adapter_id: int = 0,
+        lora_scales: Mapping[Category, float] | None = None,
         transport: JsonTransport | None = None,
     ) -> None:
         if timeout_seconds <= 0:
@@ -257,6 +305,19 @@ class LlamaClient:
             raise ValueError("invalid local sampling parameters")
         if top_k < 0 or not -2 <= presence_penalty <= 2:
             raise ValueError("invalid local sampling parameters")
+        if type(lora_adapter_id) is not int or not 0 <= lora_adapter_id <= 65_535:
+            raise ValueError("invalid local LoRA adapter id")
+        validated_scales: dict[Category, float] = {}
+        for category, raw_scale in (lora_scales or {}).items():
+            if not isinstance(category, Category) or isinstance(raw_scale, bool):
+                raise ValueError("invalid local LoRA scale mapping")
+            try:
+                scale = float(raw_scale)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("invalid local LoRA scale mapping") from exc
+            if not math.isfinite(scale) or not 0.0 <= scale <= 2.0:
+                raise ValueError("local LoRA scales must be between 0 and 2")
+            validated_scales[category] = scale
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout_seconds = timeout_seconds
@@ -266,6 +327,8 @@ class LlamaClient:
         self.presence_penalty = presence_penalty
         self.seed = seed
         self.enable_thinking = bool(enable_thinking)
+        self.lora_adapter_id = lora_adapter_id
+        self.lora_scales = validated_scales
         self.transport = UrllibJsonTransport() if transport is None else transport
 
     def generate(
@@ -295,6 +358,9 @@ class LlamaClient:
         }
         if category is Category.SENTIMENT:
             payload["response_format"] = _SENTIMENT_SCHEMA
+        lora_scale = self.lora_scales.get(category)
+        if lora_scale is not None:
+            payload["lora"] = [{"id": self.lora_adapter_id, "scale": lora_scale}]
         response = self.transport.post_json(
             f"{self.base_url}/v1/chat/completions",
             payload,
@@ -333,10 +399,12 @@ class LlamaServerConfig:
     threads: int = 2
     context_size: int = 4096
     startup_seconds: float = 90.0
+    lora_adapter: Path | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "LlamaServerConfig":
         source = os.environ if env is None else env
+        lora_adapter = source.get("TOKENHAWK_LOCAL_LORA_PATH", "").strip()
         return cls(
             binary=Path(source.get("TOKENHAWK_LLAMA_SERVER", "/opt/tokenhawk/bin/llama-server")),
             model=Path(source.get("TOKENHAWK_LOCAL_MODEL_PATH", "/opt/tokenhawk/models/model.gguf")),
@@ -345,12 +413,13 @@ class LlamaServerConfig:
             threads=int(source.get("TOKENHAWK_LOCAL_THREADS", "2")),
             context_size=int(source.get("TOKENHAWK_LOCAL_CONTEXT", "4096")),
             startup_seconds=float(source.get("TOKENHAWK_LOCAL_STARTUP_SECONDS", "90")),
+            lora_adapter=Path(lora_adapter) if lora_adapter else None,
         )
 
     def command(self) -> tuple[str, ...]:
         if self.threads < 1 or self.context_size < 512 or not 1 <= self.port <= 65535:
             raise ValueError("invalid local server configuration")
-        return (
+        command = (
             str(self.binary),
             "-m",
             str(self.model),
@@ -365,6 +434,15 @@ class LlamaServerConfig:
             "-np",
             "1",
             "--log-disable",
+        )
+        if self.lora_adapter is None:
+            return command
+        # Load the adapter inactive so measured request-level scales decide
+        # which categories use it. Untrusted tasks keep the base weights.
+        return command + (
+            "--lora",
+            str(self.lora_adapter),
+            "--lora-init-without-apply",
         )
 
 
@@ -390,6 +468,11 @@ class LlamaServerProcess:
             raise LocalModelError("llama-server binary missing")
         if not self.config.model.is_file():
             raise LocalModelError("local model missing")
+        if (
+            self.config.lora_adapter is not None
+            and not self.config.lora_adapter.is_file()
+        ):
+            raise LocalModelError("local LoRA adapter missing")
         self.process = subprocess.Popen(
             self.config.command(),
             stdin=subprocess.DEVNULL,

@@ -967,6 +967,111 @@ def _ordered_positions(prompt: str) -> DeterministicAttempt | None:
 
 
 # ---------------------------------------------------------------------------
+# Numbered truth-count ownership tables
+
+
+_OBJECT_WORD = r"[A-Za-z][A-Za-z'-]{0,30}"
+_OBJECT_PHRASE = rf"{_OBJECT_WORD}(?:\s+{_OBJECT_WORD}){{0,3}}"
+_TRUTH_HOLDER_INTRO = re.compile(
+    rf"^\s*Exactly\s+one\s+of\s+(?P<people>{_LIST_NAMES})\s+has\s+"
+    rf"(?:a|an|the)\s+(?P<object>{_OBJECT_PHRASE})\s*\.\s*",
+    re.IGNORECASE,
+)
+_TRUTH_HOLDER_TAIL = re.compile(
+    rf"(?P<body>.+?)\s*Exactly\s+(?P<true_count>0|[1-9]\d*)\s+of\s+these\s+"
+    rf"statements\s+are\s+true\s*\.\s*Who\s+has\s+(?:a|an|the)\s+"
+    rf"(?P<object>{_OBJECT_PHRASE})\s*\?\s*"
+    rf"(?:(?P<format>Answer\s+holder=name)\s*\.)?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
+_TRUTH_HOLDER_ENTRY = re.compile(
+    r"\s*Statement\s+(?P<index>[1-9]\d*)\s*:\s*(?P<text>[^.]+)\.\s*",
+    re.IGNORECASE | re.DOTALL,
+)
+_TRUTH_HOLDER_CLAUSE = re.compile(
+    rf"^(?:a|an|the)\s+(?P<object>{_OBJECT_PHRASE})\s+is\s+"
+    rf"(?P<negative>not\s+)?with\s+(?P<name>{_NAME})$",
+    re.IGNORECASE,
+)
+
+
+def _truth_count_holder(prompt: str) -> DeterministicAttempt | None:
+    intro = _TRUTH_HOLDER_INTRO.match(prompt)
+    if intro is None:
+        return None
+    people = _list(intro.group("people"))
+    if not 2 <= len(people) <= 8:
+        return None
+    people_lookup = {person.casefold(): person for person in people}
+    if len(people_lookup) != len(people):
+        return None
+
+    object_text = " ".join(intro.group("object").split())
+    normalized_object = object_text.casefold()
+    tail = _TRUTH_HOLDER_TAIL.fullmatch(prompt[intro.end() :])
+    if (
+        tail is None
+        or " ".join(tail.group("object").split()).casefold() != normalized_object
+    ):
+        return None
+
+    entries: list[str] = []
+    body = tail.group("body")
+    cursor = 0
+    while cursor < len(body):
+        entry = _TRUTH_HOLDER_ENTRY.match(body, cursor)
+        if entry is None or int(entry.group("index")) != len(entries) + 1:
+            return None
+        entries.append(entry.group("text").strip())
+        cursor = entry.end()
+        if len(entries) > 16:
+            return None
+    if not entries:
+        return None
+
+    statements: list[tuple[bool, str]] = []
+    for text in entries:
+        clause = _TRUTH_HOLDER_CLAUSE.fullmatch(text)
+        if clause is None:
+            return None
+        if " ".join(clause.group("object").split()).casefold() != normalized_object:
+            return None
+        person = people_lookup.get(clause.group("name").casefold())
+        if person is None:
+            return None
+        statements.append((clause.group("negative") is None, person))
+
+    required_true = int(tail.group("true_count"))
+    if required_true > len(statements):
+        return None
+    witnesses: list[str] = []
+    for candidate in people:
+        true_count = sum(
+            (candidate.casefold() == person.casefold()) == positive
+            for positive, person in statements
+        )
+        if true_count == required_true:
+            witnesses.append(candidate)
+    if len(witnesses) != 1:
+        return None
+
+    answer = (
+        f"holder={witnesses[0]}"
+        if tail.group("format") is not None
+        else f"{witnesses[0]} has the {object_text}."
+    )
+    return _attempt(
+        answer,
+        Category.LOGIC,
+        (
+            f"{len(statements)} sequential numbered statements fully parsed",
+            f"all {len(people)} declared holders exhaustively truth-tabled",
+        ),
+        f"Exactly one declared holder makes exactly {required_true} parsed statements true.",
+    )
+
+
+# ---------------------------------------------------------------------------
 # Exactly-one-true culprit truth tables
 
 
@@ -1602,6 +1707,7 @@ def solve_deterministic(prompt: str) -> DeterministicAttempt | None:
         candidates = (
             _bijection(prompt),
             _choice_bijection(prompt),
+            _truth_count_holder(prompt),
             _exactly_one_true_culprit(prompt),
         )
     elif category is Category.DEBUG:

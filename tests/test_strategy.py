@@ -370,6 +370,96 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(runtime.entered, 1)
         self.assertEqual(runtime.exited, 1)
 
+    def test_hybrid_escalates_ambiguous_neutral_sentiment_with_both_polarities(self) -> None:
+        task = Task(
+            "s",
+            "Classify the sentiment as Positive, Negative, or Neutral: "
+            "The headphones look sturdy, but disconnect daily and support ignores me.",
+        )
+        local = FakeLocalClient(
+            {
+                task.prompt: LocalGeneration(
+                    "Neutral — positive evidence: sturdy appearance; negative evidence: "
+                    "daily disconnections and ignored support.",
+                    30,
+                    20,
+                    "stop",
+                )
+            }
+        )
+        remote = FakeRemote({"s": "Negative — repeated failures outweigh appearance."})
+        provider = HybridBatchProvider(
+            local_runtime=FakeRuntime(local),
+            remote=remote,
+            trusted_categories=frozenset({Category.SENTIMENT}),
+            min_remote_seconds=1,
+            telemetry=Telemetry(io.StringIO()),
+        )
+
+        results = provider.answer_batch((task,), context())
+
+        self.assertEqual(
+            results,
+            (Result("s", "Negative — repeated failures outweigh appearance."),),
+        )
+        self.assertEqual(remote.calls, [("s",)])
+
+    def test_hybrid_accepts_measured_mixed_label_with_both_polarities(self) -> None:
+        task = Task(
+            "s",
+            "Classify the sentiment as Positive, Negative, or Neutral and give a "
+            "one-sentence reason: The item works perfectly, but delivery was late.",
+        )
+        answer = (
+            "Mixed — positive evidence: the item works perfectly; negative evidence: "
+            "delivery was late."
+        )
+        local = FakeLocalClient(
+            {task.prompt: LocalGeneration(answer, 30, 20, "stop")}
+        )
+        remote = FakeRemote({"s": "remote answer"})
+        provider = HybridBatchProvider(
+            local_runtime=FakeRuntime(local),
+            remote=remote,
+            trusted_categories=frozenset({Category.SENTIMENT}),
+            min_remote_seconds=1,
+            telemetry=Telemetry(io.StringIO()),
+        )
+
+        results = provider.answer_batch((task,), context())
+
+        self.assertEqual(results, (Result("s", answer),))
+        self.assertEqual(remote.calls, [])
+
+    def test_hybrid_escalates_incoherent_sentiment_evidence_polarity(self) -> None:
+        task = Task(
+            "s",
+            "Classify sentiment: The headphones look sturdy, but disconnect daily.",
+        )
+        answer = (
+            "Negative — positive evidence: they disconnect daily; negative evidence: "
+            "support ignored messages."
+        )
+        local = FakeLocalClient(
+            {task.prompt: LocalGeneration(answer, 30, 20, "stop")}
+        )
+        remote = FakeRemote({"s": "Negative — sturdy, but unreliable."})
+        provider = HybridBatchProvider(
+            local_runtime=FakeRuntime(local),
+            remote=remote,
+            trusted_categories=frozenset({Category.SENTIMENT}),
+            min_remote_seconds=1,
+            telemetry=Telemetry(io.StringIO()),
+        )
+
+        results = provider.answer_batch((task,), context())
+
+        self.assertEqual(
+            results,
+            (Result("s", "Negative — sturdy, but unreliable."),),
+        )
+        self.assertEqual(remote.calls, [("s",)])
+
     def test_hybrid_does_not_start_local_runtime_for_untrusted_categories(self) -> None:
         factual = (Task("f", "What is RAM?"),)
         runtime = FakeRuntime(FakeLocalClient({}))

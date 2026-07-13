@@ -28,6 +28,21 @@
         "factual": "failed initial probe and 0/4 dev",
         "summarization": "1/4 dev"
       }
+    },
+    {
+      "filename": "tokenhawk-v3-lora.gguf",
+      "source": "failure-driven TokenHawk v3 LoRA training artifact",
+      "bytes": 21837440,
+      "sha256": "84c9ddda9b876c0456b1d884b17cdc26ccf05a209d1f32a5166484eb35757cf1",
+      "verified_against": "Colab export SHA-256 and recovered local file",
+      "status": "selected_sentiment_only",
+      "measurements": {
+        "calibration_sentiment": "20/20 rubric pass",
+        "held_out_sentiment": "20/20 rubric pass",
+        "organizer_retired_sentiment": "2/2 manual and rubric pass",
+        "stress_policy": "ambiguous Neutral and incoherent evidence polarity fail closed to MiniMax",
+        "organizer_retired_full_image": "10/10 manual pass; 1003 Fireworks tokens; 43.5 seconds under 2 CPU and 4 GiB"
+      }
     }
   ],
   "llama_cpp": {
