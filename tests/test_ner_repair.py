@@ -28,6 +28,38 @@ class RemoteNerRepairTests(unittest.TestCase):
             original + "; ORGANIZATION: Nairobi Climate Forum",
         )
 
+    def test_preserves_multiline_label_format_when_appending(self) -> None:
+        task = ner_task(
+            "n",
+            "Priya Nair represented OceanWatch at the Nairobi Climate Forum "
+            "in Nairobi on July 6, 2025.",
+        )
+        original = (
+            "PERSON: Priya Nair\nORGANIZATION: OceanWatch\n"
+            "LOCATION: Nairobi\nDATE: July 6, 2025"
+        )
+        repaired = repair_remote_ner_answer(task, Result("n", original))
+        self.assertEqual(
+            repaired.answer,
+            original + "\nORGANIZATION: Nairobi Climate Forum",
+        )
+
+    def test_removes_only_exact_duplicate_labeled_entity_lines(self) -> None:
+        task = ner_task(
+            "n",
+            "Priya Nair represented OceanWatch at the Nairobi Climate Forum "
+            "in Nairobi on July 6, 2025.",
+        )
+        original = (
+            "PERSON: Priya Nair\nORGANIZATION: OceanWatch\n"
+            "LOCATION: Nairobi\nLOCATION: Nairobi\nDATE: July 6, 2025"
+        )
+        repaired = repair_remote_ner_answer(task, Result("n", original))
+        self.assertEqual(repaired.answer.count("LOCATION: Nairobi"), 1)
+        self.assertTrue(
+            repaired.answer.endswith("ORGANIZATION: Nairobi Climate Forum")
+        )
+
     def test_preserves_existing_phrase_and_avoids_casefolded_duplicate(self) -> None:
         task = ner_task("n", "The Global AI Summit opened in Delhi.")
         for answer in (
@@ -48,6 +80,21 @@ class RemoteNerRepairTests(unittest.TestCase):
             "PERSON: Lina; ORGANIZATION: North Sea Energy Conference",
         )
 
+    def test_appends_omitted_suffix_marked_sports_club(self) -> None:
+        cases = {
+            "Harbor FC presented Elena Costa in Lisbon.": "Harbor FC",
+            "Summit United presented Mateo Ruiz in Madrid.": "Summit United",
+        }
+        for text, organization in cases.items():
+            with self.subTest(text=text):
+                task = ner_task("n", text)
+                original = "PERSON: Elena Costa; LOCATION: Lisbon"
+                repaired = repair_remote_ner_answer(task, Result("n", original))
+                self.assertEqual(
+                    repaired.answer,
+                    original + f"; ORGANIZATION: {organization}",
+                )
+
     def test_fails_closed_for_multiple_distinct_named_events(self) -> None:
         task = ner_task(
             "n",
@@ -60,7 +107,7 @@ class RemoteNerRepairTests(unittest.TestCase):
         for text in (
             "Mina spoke at the forum in Accra.",
             "Mina attended Forum in Accra.",
-            "Summit United hired Mina in Accra.",
+            "The players united after the match.",
         ):
             with self.subTest(text=text):
                 task = ner_task("n", text)

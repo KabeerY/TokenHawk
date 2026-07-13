@@ -1,0 +1,36 @@
+FROM ghcr.io/ggml-org/llama.cpp@sha256:84d3d48839dc645bd85affa2738f447179fbda4e356c5b40942cf2a9463fe779
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates \
+        python3-minimal \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    LD_LIBRARY_PATH=/app \
+    TOKENHAWK_INPUT_PATH=/input/tasks.json \
+    TOKENHAWK_OUTPUT_PATH=/output/results.json \
+    TOKENHAWK_MODE=local \
+    TOKENHAWK_LLAMA_SERVER=/app/llama-server \
+    TOKENHAWK_LOCAL_MODEL_PATH=/opt/tokenhawk/models/model.gguf \
+    TOKENHAWK_LOCAL_THREADS=2 \
+    TOKENHAWK_LOCAL_CONTEXT=2048 \
+    TOKENHAWK_LOCAL_BATCH_SIZE=128 \
+    TOKENHAWK_LOCAL_UBATCH_SIZE=64 \
+    TOKENHAWK_LOCAL_CACHE_TYPE_K=q8_0 \
+    TOKENHAWK_LOCAL_CACHE_TYPE_V=q8_0 \
+    TOKENHAWK_LOCAL_FLASH_ATTENTION=auto \
+    TOKENHAWK_LOCAL_MMAP=false \
+    TOKENHAWK_LOCAL_ENABLE_THINKING=false \
+    TOKENHAWK_LOCAL_STRUCTURED_SENTIMENT=false \
+    TOKENHAWK_LOCAL_TEMPERATURE=0
+
+WORKDIR /opt/tokenhawk
+
+COPY models/gemma-4-E2B_q4_0-it.gguf ./models/model.gguf
+RUN echo "3646b4c147cd235a44d91df1546d3b7d8e29b547dbe4e1f80856419aa455e6fd  ./models/model.gguf" \
+    | sha256sum -c -
+COPY app ./app
+
+ENTRYPOINT ["python3", "-m", "app.main"]

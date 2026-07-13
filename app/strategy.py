@@ -31,7 +31,8 @@ from .local_llama import (
     LlamaServerProcess,
     LocalGeneration,
 )
-from .ner_repair import repair_remote_ner_results
+from .math_formalizer import repair_single_result_math_answer
+from .ner_repair import repair_remote_ner_answer, repair_remote_ner_results
 from .providers import BatchAnswerProvider, BatchProviderContext, SafeFallbackProvider
 from .protocols import KernelCategory
 from .telemetry import Telemetry
@@ -251,6 +252,7 @@ class LlamaRuntime:
             presence_penalty=self._sampling.presence_penalty,
             seed=self._sampling.seed,
             enable_thinking=self._sampling.enable_thinking,
+            structured_sentiment=self._sampling.structured_sentiment,
             lora_adapter_id=self._sampling.lora_adapter_id,
             lora_scales=dict(self._sampling.lora_scales),
         )
@@ -812,8 +814,64 @@ class LocalBatchProvider:
                             break
                         category = classify_prompt(task.prompt).category
                         try:
-                            generated = client.generate(task.prompt, category)
-                            answers[task.task_id] = generated.content
+                            generation_task = (
+                                _compile_summary_contract(task)
+                                if category is Category.SUMMARY
+                                else task
+                            )
+                            generated = client.generate(
+                                generation_task.prompt,
+                                category,
+                            )
+                            answer = generated.content
+                            if category is Category.MATH:
+                                answer = repair_single_result_math_answer(
+                                    task.prompt,
+                                    answer,
+                                )
+                            elif category is Category.SUMMARY:
+                                contract = extract_answer_contract(task.prompt)
+                                answer = _repair_summary_surface(
+                                    answer,
+                                    contract,
+                                )
+                                report = validate_answer(answer, contract)
+                                if (
+                                    report.status is ValidationStatus.FAIL
+                                    and context.seconds_remaining() > 1
+                                ):
+                                    repair_task = _summary_repair_task(task, answer)
+                                    repair_generation = client.generate(
+                                        repair_task.prompt,
+                                        Category.SUMMARY,
+                                        max_tokens=220,
+                                    )
+                                    candidate = _repair_summary_surface(
+                                        repair_generation.content,
+                                        contract,
+                                    )
+                                    candidate_report = validate_answer(
+                                        candidate,
+                                        contract,
+                                    )
+                                    if (
+                                        repair_generation.finish_reason.casefold()
+                                        not in {"length", "max_tokens"}
+                                        and candidate_report.status
+                                        is ValidationStatus.PASS
+                                    ):
+                                        answer = candidate
+                                    self.telemetry.emit(
+                                        "local_summary_repair",
+                                        accepted=candidate_report.status
+                                        is ValidationStatus.PASS,
+                                    )
+                            elif category is Category.NER:
+                                answer = repair_remote_ner_answer(
+                                    task,
+                                    Result(task.task_id, answer),
+                                ).answer
+                            answers[task.task_id] = answer
                             self.telemetry.emit(
                                 "local_generation",
                                 category=category.value,
@@ -858,9 +916,29 @@ class HybridBatchProvider:
     def _attempt_local(self, task: Task, client: LocalAnswerer) -> LocalAttempt:
         classification = classify_prompt(task.prompt)
         contract = extract_answer_contract(task.prompt)
-        generation = client.generate(task.prompt, classification.category)
+        generation_task = (
+            _compile_summary_contract(task)
+            if classification.category is Category.SUMMARY
+            else task
+        )
+        generation = client.generate(
+            generation_task.prompt,
+            classification.category,
+        )
         answer = generation.content
         repaired = False
+        if classification.category is Category.MATH:
+            answer = repair_single_result_math_answer(
+                task.prompt,
+                answer,
+            )
+        elif classification.category is Category.SUMMARY:
+            answer = _repair_summary_surface(answer, contract)
+        elif classification.category is Category.NER:
+            answer = repair_remote_ner_answer(
+                task,
+                Result(task.task_id, answer),
+            ).answer
         if classification.category is Category.CODE:
             certified = repair_inclusive_adjacent_interval_merge(
                 task.prompt,
@@ -1126,6 +1204,7 @@ def build_provider(
                     presence_penalty=sampling.presence_penalty,
                     seed=sampling.seed,
                     enable_thinking=sampling.enable_thinking,
+                    structured_sentiment=sampling.structured_sentiment,
                     lora_adapter_id=sampling.lora_adapter_id,
                     lora_scales=dict(sampling.lora_scales),
                 )

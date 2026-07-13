@@ -18,3 +18,30 @@ def test_explicit_categories_take_precedence():
 def test_factual_is_conservative_fallback():
     assert classify_prompt("Explain the difference between RAM and ROM.").category is Category.FACTUAL
 
+
+def test_action_extraction_is_a_constrained_summary():
+    prompt = "Extract exactly three actions from the passage as numbered items."
+    assert classify_prompt(prompt).category is Category.SUMMARY
+
+
+def test_distinct_position_ordering_is_logic():
+    prompt = (
+        "Five runners occupy distinct positions. Use every clue to determine the "
+        "complete order."
+    )
+    assert classify_prompt(prompt).category is Category.LOGIC
+
+
+def test_projection_and_equation_quantity_questions_are_math():
+    prompts = (
+        "A town has 20,000 residents, then grows 4% and 3%. What is the final population?",
+        "An account starts at $1,000 and gains 5% twice. What is the balance?",
+        "Adding 7 to a number and tripling gives 45. What is the number?",
+    )
+    for prompt in prompts:
+        assert classify_prompt(prompt).category is Category.MATH
+
+    assert classify_prompt(
+        "A service charges $10 for the first 5 units and $3 for each additional "
+        "unit. What does 12 units cost?"
+    ).category is Category.MATH

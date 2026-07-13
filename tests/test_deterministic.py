@@ -45,6 +45,102 @@ class DeterministicMathTests(unittest.TestCase):
         )
         self.assertIn("$183.60", attempt.answer)
 
+    def test_monthly_charge_discount_then_tax_shows_subtotal(self) -> None:
+        attempt = self.certified(
+            "A software plan costs $18.00 per month. A customer receives a 25% "
+            "discount, then pays 8% sales tax on the discounted price. What is "
+            "the final monthly charge? Show the calculation briefly."
+        )
+        self.assertIn("$13.50", attempt.answer)
+        self.assertIn("$14.58", attempt.answer)
+
+    def test_overlapping_tank_rates_use_only_the_final_leak_interval(self) -> None:
+        attempt = self.certified(
+            "A tank initially contains 120 litres. A pump adds 18 litres per "
+            "minute for 35 minutes. During the final 20 minutes, a leak "
+            "simultaneously drains 4 litres per minute. How many litres are in "
+            "the tank at the end?"
+        )
+        self.assertIn("630 litres", attempt.answer)
+        self.assertIn("80 litres", attempt.answer)
+        self.assertIn("670 litres", attempt.answer)
+
+    def test_remaining_area_is_split_between_exactly_two_categories(self) -> None:
+        attempt = self.certified(
+            "A 640-square-metre community garden uses 35% of its area for "
+            "vegetables. The remaining area is divided equally between flowers "
+            "and paths. How many square metres are used for flowers?"
+        )
+        self.assertIn("416 square metres", attempt.answer)
+        self.assertIn("208 square metres", attempt.answer)
+
+    def test_general_organizer_math_grammars_are_solved_exactly(self) -> None:
+        cases = (
+            (
+                "A recipe needs 3/4 cup sugar for 12 cookies. How many cups for "
+                "30 cookies, and at $2.40 per cup what is the cost?",
+                ("1.875 cups", "$4.50"),
+            ),
+            (
+                "An account has $1,000 and grows by 5% annually for 2 years. "
+                "What is the balance?",
+                ("$1102.50",),
+            ),
+            (
+                "A town has 20,000 residents and grows by 4% one year and 3% "
+                "the next. What is the final population?",
+                ("21424 residents",),
+            ),
+            (
+                "A cyclist travels 18 km per hour for 2.5 hours, then 12 km per "
+                "hour for 1.5 hours. What is the total distance?",
+                ("45 km", "18 km", "63 km"),
+            ),
+            (
+                "A bag has 5 red and 3 blue balls. Two are drawn without "
+                "replacement. What is the probability both are red?",
+                ("5/14",),
+            ),
+            (
+                "A service charges $10 for the first 5 units and $3 for each "
+                "additional unit. What does 12 units cost?",
+                ("$31.00",),
+            ),
+            (
+                "After adding 7 to a number and tripling the result, the answer "
+                "is 45. What is the number?",
+                ("number is 8",),
+            ),
+            (
+                "After subtracting 4 from a number and multiplying the result by "
+                "5, the answer is 80. What is the number?",
+                ("number is 20",),
+            ),
+            (
+                "A jacket costs $84. A 15% discount is applied, then 7% sales "
+                "tax is charged on the discounted price. What is the final cost?",
+                ("$76.40",),
+            ),
+        )
+        for prompt, fragments in cases:
+            with self.subTest(prompt=prompt):
+                attempt = self.certified(prompt)
+                for fragment in fragments:
+                    self.assertIn(fragment, attempt.answer)
+
+    def test_probability_adds_decimal_only_when_exactly_terminating(self) -> None:
+        nonterminating = self.certified(
+            "A bag has 5 red and 3 blue balls. Two are drawn without replacement. "
+            "What is the probability both are red?"
+        )
+        terminating = self.certified(
+            "A bag has 3 red and 1 blue balls. Two are drawn without replacement. "
+            "What is the probability both are red?"
+        )
+        self.assertIn("5/14", nonterminating.answer)
+        self.assertNotIn("0.", nonterminating.answer)
+        self.assertIn("1/2 = 0.5", terminating.answer)
+
     def test_recipe_proportion_returns_quantity_and_cost(self) -> None:
         attempt = self.certified(
             "A recipe requires 3/4 cup of sugar for 12 cookies. How much sugar is "
@@ -83,6 +179,91 @@ class DeterministicMathTests(unittest.TestCase):
             # A negative inventory state is physically invalid.
             "A depot has 10 units. It sells 20% of them, then ships 20. "
             "How many units remain?",
+        )
+        for prompt in unsupported:
+            with self.subTest(prompt=prompt):
+                self.assertIsNone(solve_deterministic(prompt))
+
+    def test_new_math_grammars_abstain_on_semantic_drift(self) -> None:
+        unsupported = (
+            # The charge period must agree with the stated price period.
+            "A software plan costs $18.00 per month. A customer receives a 25% "
+            "discount, then pays 8% sales tax on the discounted price. What is "
+            "the final weekly charge? Show the calculation briefly.",
+            # Tax on the original price is a different equation.
+            "A software plan costs $18.00 per month. A customer receives a 25% "
+            "discount, then pays 8% sales tax on the original price. What is "
+            "the final monthly charge? Show the calculation briefly.",
+            # Invalid discount percentages must not reach the solver.
+            "A software plan costs $18.00 per month. A customer receives a 125% "
+            "discount, then pays 8% sales tax on the discounted price. What is "
+            "the final monthly charge? Show the calculation briefly.",
+            # A final interval cannot be longer than the full pumping interval.
+            "A tank initially contains 120 litres. A pump adds 18 litres per "
+            "minute for 35 minutes. During the final 40 minutes, a leak "
+            "simultaneously drains 4 litres per minute. How many litres are in "
+            "the tank at the end?",
+            # Repeated physical units must agree.
+            "A tank initially contains 120 litres. A pump adds 18 gallons per "
+            "minute for 35 minutes. During the final 20 minutes, a leak "
+            "simultaneously drains 4 litres per minute. How many litres are in "
+            "the tank at the end?",
+            # A physically negative final quantity is not certified.
+            "A tank initially contains 1 litre. A pump adds 1 litre per minute "
+            "for 2 minutes. During the final 2 minutes, a leak simultaneously "
+            "drains 5 litres per minute. How many litres are in the tank at the "
+            "end?",
+            # Three-way allocation is outside the exactly-two grammar.
+            "A 640-square-metre community garden uses 35% of its area for "
+            "vegetables. The remaining area is divided equally between flowers, "
+            "paths, and seating. How many square metres are used for flowers?",
+            # A second conjunction cannot be hidden inside the second share.
+            "A 640-square-metre community garden uses 35% of its area for "
+            "vegetables. The remaining area is divided equally between flowers "
+            "and paths and seating. How many square metres are used for flowers?",
+            # The requested category must be one of the two remainder shares.
+            "A 640-square-metre community garden uses 35% of its area for "
+            "vegetables. The remaining area is divided equally between flowers "
+            "and paths. How many square metres are used for vegetables?",
+            # Duplicate remainder categories are not two distinct shares.
+            "A 640-square-metre community garden uses 35% of its area for "
+            "vegetables. The remaining area is divided equally between flowers "
+            "and flowers. How many square metres are used for flowers?",
+        )
+        for prompt in unsupported:
+            with self.subTest(prompt=prompt):
+                self.assertIsNone(solve_deterministic(prompt))
+
+    def test_general_math_grammars_fail_closed_on_invalid_semantics(self) -> None:
+        unsupported = (
+            "A recipe needs 3/4 cup sugar for 12 cookies. How many grams for 30 "
+            "cookies, and at $2.40 per cup what is the cost?",
+            "A recipe needs 1 cup sugar for 0 cookies. How many cups for 30 "
+            "cookies, and at $2.40 per cup what is the cost?",
+            "An account has $1,000 and grows by 5% annually for 2.5 years. What "
+            "is the balance?",
+            "An account has $1,000 and grows by 5% annually for 2 years. What is "
+            "the final population?",
+            "A town has 100 residents and grows by 1% one year and 1% the next. "
+            "What is the final population?",
+            "A cyclist travels 18 km per hour for 2 hours, then 12 miles per hour "
+            "for 1 hour. What is the total distance?",
+            "A cyclist travels 18 km per hour for 2 minutes, then 12 km per hour "
+            "for 1 minute. What is the total distance?",
+            "A bag has 5 red and 3 blue balls. Two are drawn with replacement. "
+            "What is the probability both are red?",
+            "A bag has 1 red and 3 blue balls. Two are drawn without replacement. "
+            "What is the probability both are red?",
+            "A bag has 5 red and 3 red balls. Two are drawn without replacement. "
+            "What is the probability both are red?",
+            "A service charges $10 for the first 5 units and $3 for each "
+            "additional unit. What does 4 units cost?",
+            "A service charges $10 for the first 5 units and $3 for each "
+            "additional hour. What does 12 units cost?",
+            "After adding 7 from a number and tripling the result, the answer is "
+            "45. What is the number?",
+            "After adding 1 to a number and multiplying the result by 3, the "
+            "answer is 2. What is the number?",
         )
         for prompt in unsupported:
             with self.subTest(prompt=prompt):

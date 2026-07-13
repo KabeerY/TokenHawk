@@ -21,6 +21,7 @@ from app.strategy import (
     HybridBatchProvider,
     IndexedRemoteBatchProvider,
     KernelRemoteBatchProvider,
+    LocalBatchProvider,
     RemoteBatchProvider,
     RemoteProtocol,
     ResponseMode,
@@ -667,6 +668,119 @@ class ProviderTests(unittest.TestCase):
         }
         self.assertEqual(answers, {"s": "Positive — excellent.", "f": "remote-f"})
         self.assertEqual(remote.calls, [("f",)])
+
+
+class LocalBatchProviderTests(unittest.TestCase):
+    def test_recomputes_one_model_supplied_arithmetic_expression(self) -> None:
+        task = Task(
+            "m",
+            "A town has 20,000 residents and grows by 4% one year and 3% the "
+            "next. What is the final population?",
+        )
+        local = FakeLocalClient(
+            {
+                task.prompt: LocalGeneration(
+                    "$20000 \\times (1 + 0.04) \\times (1 + 0.03) = 21200$\n"
+                    "Final population: 21200 residents",
+                    30,
+                    30,
+                    "stop",
+                )
+            }
+        )
+        provider = LocalBatchProvider(
+            FakeRuntime(local),
+            deterministic=None,
+            telemetry=Telemetry(io.StringIO()),
+        )
+
+        results = provider.answer_batch((task,), context())
+
+        self.assertEqual(len(results), 1)
+        self.assertIn("21424 residents", results[0].answer)
+        self.assertNotIn("21200", results[0].answer)
+
+    def test_compiles_and_repairs_small_exact_summary_shortfall(self) -> None:
+        task = Task(
+            "u",
+            "Summarize the passage in exactly 25 words and one sentence: "
+            "Families can plan meals, store food, and reuse leftovers to save "
+            "money and resources.",
+        )
+        local = RepairLocalClient(
+            LocalGeneration(
+                "Reducing household food waste through planning, proper storage, "
+                "and utilizing leftovers lowers grocery bills and minimizes "
+                "environmental impact by avoiding resource waste.",
+                30,
+                22,
+                "stop",
+            )
+        )
+        provider = LocalBatchProvider(
+            FakeRuntime(local),
+            deterministic=None,
+            telemetry=Telemetry(io.StringIO()),
+        )
+
+        results = provider.answer_batch((task,), context())
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(len(results[0].answer.rstrip(".").split()), 25)
+        self.assertIn("MANDATORY OUTPUT CONTRACT", local.prompts[0])
+
+    def test_retries_objectively_invalid_exact_summary_locally(self) -> None:
+        task = Task(
+            "u",
+            "Summarize the passage in exactly 25 words and one sentence: "
+            "Families can plan meals, store food, and reuse leftovers to save "
+            "money and resources.",
+        )
+
+        class ExactSummaryRepairClient(FakeLocalClient):
+            def __init__(self) -> None:
+                super().__init__({})
+
+            def generate(
+                self,
+                prompt: str,
+                category: Category,
+                *,
+                max_tokens: int | None = None,
+            ) -> LocalGeneration:
+                del category, max_tokens
+                self.prompts.append(prompt)
+                if "FORMAT REPAIR REQUIRED" in prompt:
+                    return LocalGeneration(
+                        "Households reduce food waste by planning meals, storing "
+                        "ingredients properly, and reusing leftovers, saving money "
+                        "while protecting valuable natural resources in practical "
+                        "daily life overall.",
+                        30,
+                        25,
+                        "stop",
+                    )
+                return LocalGeneration(
+                    "Planning meals, storing food, and reusing leftovers reduces "
+                    "waste while saving household money and natural resources.",
+                    30,
+                    17,
+                    "stop",
+                )
+
+        local = ExactSummaryRepairClient()
+        provider = LocalBatchProvider(
+            FakeRuntime(local),
+            deterministic=None,
+            telemetry=Telemetry(io.StringIO()),
+        )
+
+        results = provider.answer_batch((task,), context())
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(len(results[0].answer.rstrip(".").split()), 25)
+        self.assertEqual(len(local.prompts), 2)
+        self.assertIn("FORMAT REPAIR REQUIRED", local.prompts[1])
 
 
 class FactoryTests(unittest.TestCase):

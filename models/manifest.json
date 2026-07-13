@@ -2,6 +2,24 @@
   "schema_version": 1,
   "assets": [
     {
+      "filename": "gemma-4-E2B_q4_0-it.gguf",
+      "source": "https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf/resolve/main/gemma-4-E2B_q4_0-it.gguf",
+      "bytes": 3349514112,
+      "sha256": "3646b4c147cd235a44d91df1546d3b7d8e29b547dbe4e1f80856419aa455e6fd",
+      "verified_against": "official Google Hugging Face Xet pointer and local SHA-256",
+      "status": "gemma_zero_challenger",
+      "measurements": {
+        "calibration_balanced_40": "40/40 semantic audit; 25/25 objective checks; 324.1 seconds under local linux/amd64 emulation",
+        "blind_balanced_24_first": "24/24 after one deterministic omitted-organization repair; 216.8 seconds under local linux/amd64 emulation",
+        "blind_balanced_24_second": "24 outputs across a disjoint category-balanced slice; 19/24 brittle lexical proxy with all objective and format checks passing",
+        "organizer_retired_final_image": "10/10 manual pass; 155.5 seconds; exit 0 with injected Fireworks URL deliberately unreachable",
+        "adversarial_24_final_image": "24/24 outputs; 306.0 seconds; zero fallbacks; exit 0 and OOMKilled=false under 2 CPU and 4 GiB",
+        "exact_summary_and_ner_regression": "5/5 outputs; exact 25 words and one sentence verified; every NER entity emitted on its own labeled line",
+        "model_only_cgroup": "3.66 GiB steady Docker usage under 2 CPU and 4 GiB; zero OOM or OOM-kill events",
+        "policy": "local-only; no Fireworks client construction"
+      }
+    },
+    {
       "filename": "Qwen3.5-4B-UD-Q3_K_XL.gguf",
       "source": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-UD-Q3_K_XL.gguf",
       "bytes": 2436420768,

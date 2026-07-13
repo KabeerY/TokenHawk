@@ -37,7 +37,11 @@ def classify_prompt(prompt: str) -> Classification:
         return Classification(Category.NER, "high", ("entity_schema",))
     if _has(r"classif(?:y|ication).*sentiment|\bPositive\b.*\bNegative\b.*\bNeutral\b|sentiment of", text):
         return Classification(Category.SENTIMENT, "high", ("sentiment_labels",))
-    if _has(r"\bsummari[sz]e\b|\bsummary\b.*(?:sentence|bullet|word)|condense", text):
+    if _has(
+        r"\bsummari[sz]e\b|\bsummary\b.*(?:sentence|bullet|word)|condense|"
+        r"\bextract\b.*\b(?:numbered\s+)?(?:actions?|steps?|points?|items?)\b",
+        text,
+    ):
         return Classification(Category.SUMMARY, "high", ("summary_instruction",))
 
     has_code_block = "```" in text or _has(r"\bdef\s+\w+\s*\(", text)
@@ -48,12 +52,21 @@ def classify_prompt(prompt: str) -> Classification:
     if _has(r"\b(?:write|implement|create)\b.*\b(?:python\s+)?(?:function|method|class|code)\b", text):
         return Classification(Category.CODE, "high", ("generation_intent", "code"))
 
-    if _has(r"\beach\b.*\bdifferent\b|\bconstraint|\bexactly one\b|\bwho (?:owns|has|is)|\bdetermine every\b", text):
+    if _has(
+        r"\beach\b.*\bdifferent\b|\bconstraint|\bexactly one\b|"
+        r"\bwho (?:owns|has|is)|\bdetermine every\b|"
+        r"\b(?:distinct|different) positions?\b|\bcomplete (?:the )?order\b",
+        text,
+    ):
         return Classification(Category.LOGIC, "medium", ("constraint_language",))
 
     numeric = len(re.findall(r"(?<!\w)\d+(?:[.,]\d+)?%?", text)) >= 2
     asks_quantity = _has(
-        r"\bhow (?:many|much|far|long)|\bcalculate\b|\btotal cost\b|\bfinal price\b|\bremain(?:s|ing)?\b",
+        r"\bhow (?:many|much|far|long)|\bcalculate\b|\btotal cost\b|"
+        r"\bfinal price\b|\bremain(?:s|ing)?\b|"
+        r"\bwhat is (?:the )?(?:final|total|remaining|new|value|number|amount|"
+        r"balance|population|probability|distance|cost|charge|price)\b|"
+        r"\bwhat (?:does|do|would)\b[^?]{0,80}\bcost\b",
         text,
     )
     arithmetic_language = _has(r"\bpercent|\bpercentage|\brestock|\bdiscount|\btax|\bper\b.*\b(?:hour|item|cup|unit)", text)

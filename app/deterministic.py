@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from fractions import Fraction
 import re
 from typing import Callable
@@ -240,17 +240,35 @@ def _inventory(prompt: str) -> DeterministicAttempt | None:
 
 
 _DISCOUNT_TAX = re.compile(
-    rf"^\s*(?:An?|The)\s+item\s+costs\s+\$(?P<price>{_NUMBER})\s*\.\s*"
+    rf"^\s*(?:An?|The)\s+(?P<product>[A-Za-z][A-Za-z -]{{0,40}}?)\s+"
+    rf"costs\s+\$(?P<price>{_NUMBER})\s*\.\s*"
     rf"A\s+(?P<discount>{_NUMBER})\s*%\s+discount\s+is\s+applied\s*,?\s*"
     rf"then\s+(?P<tax>{_NUMBER})\s*%\s+sales\s+tax\s+is\s+charged\s+"
     r"on\s+the\s+discounted\s+price\s*\.\s*"
-    r"What\s+is\s+the\s+final\s+price\s*\?\s*$",
+    r"What\s+is\s+the\s+final\s+(?:price|cost)\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+_DISCOUNT_TAX_CHARGE = re.compile(
+    rf"^\s*(?P<item>(?:An?|The)\s+[A-Za-z][A-Za-z0-9 -]{{0,60}}?)\s+"
+    rf"costs\s+\$(?P<price>{_NUMBER})"
+    r"(?:\s+per\s+(?P<period>month|week|year))?\s*\.\s*"
+    rf"(?P<customer>(?:An?|The)\s+[A-Za-z][A-Za-z -]{{0,40}}?)\s+"
+    rf"receives\s+(?:an?\s+)?(?P<discount>{_NUMBER})\s*%\s+discount\s*,\s*"
+    rf"then\s+pays\s+(?P<tax>{_NUMBER})\s*%\s+sales\s+tax\s+on\s+the\s+"
+    r"discounted\s+price\s*\.\s*What\s+is\s+the\s+final\s+"
+    r"(?:(?P<charge_period>monthly|weekly|annual|yearly)\s+)?charge\s*\?\s*"
+    r"(?:Show\s+the\s+calculation\s+briefly\s*\.\s*)?$",
     re.IGNORECASE,
 )
 
 
 def _discount_tax(prompt: str) -> DeterministicAttempt | None:
     match = _DISCOUNT_TAX.fullmatch(prompt)
+    charge_variant = False
+    if match is None:
+        match = _DISCOUNT_TAX_CHARGE.fullmatch(prompt)
+        charge_variant = match is not None
     if match is None:
         return None
     price, discount, tax = (_number(match.group(name)) for name in ("price", "discount", "tax"))
@@ -259,6 +277,25 @@ def _discount_tax(prompt: str) -> DeterministicAttempt | None:
     assert price is not None and discount is not None and tax is not None
     if price < 0 or not (0 <= discount <= 100) or not (0 <= tax <= 100):
         return None
+    if charge_variant:
+        if price <= 0 or not (0 < discount < 100) or not (0 < tax <= 100):
+            return None
+        period = match.group("period")
+        charge_period = match.group("charge_period")
+        period_aliases = {
+            "monthly": "month",
+            "weekly": "week",
+            "annual": "year",
+            "yearly": "year",
+        }
+        if (period is None) != (charge_period is None):
+            return None
+        if (
+            period is not None
+            and charge_period is not None
+            and period.casefold() != period_aliases[charge_period.casefold()]
+        ):
+            return None
     try:
         solved = solve_arithmetic(
             {
@@ -274,12 +311,609 @@ def _discount_tax(prompt: str) -> DeterministicAttempt | None:
         )
     except SolverError:
         return None
-    answer = f"The final price is ${_text(solved.value, places=2)} after the {_text(discount)}% discount and {_text(tax)}% tax."
+    if charge_variant:
+        discounted = solved.values["discounted"].value
+        answer = (
+            f"Discounted subtotal: ${_text(discounted, places=2)} "
+            f"(${_text(price, places=2)} * (1 - {_text(discount)}%)); "
+            f"final charge: "
+            f"${_text(solved.value, places=2)} "
+            f"(${_text(discounted, places=2)} * (1 + {_text(tax)}%))."
+        )
+    else:
+        answer = f"The final price is ${_text(solved.value, places=2)} after the {_text(discount)}% discount and {_text(tax)}% tax."
     return _attempt(
         answer,
         Category.MATH,
         ("discounted-price tax base stated explicitly", "Decimal result rounded half-up to cents"),
         "The discount and tax sequence matched a closed grammar and was executed exactly.",
+    )
+
+
+_TANK_OVERLAPPING_RATES = re.compile(
+    rf"^\s*(?:A|The)\s+tank\s+initially\s+contains\s+"
+    rf"(?P<initial>{_NUMBER})\s+(?P<initial_unit>[A-Za-z]+)\s*\.\s*"
+    rf"(?:A|The)\s+pump\s+adds\s+(?P<add_rate>{_NUMBER})\s+"
+    rf"(?P<add_unit>[A-Za-z]+)\s+per\s+minute\s+for\s+"
+    rf"(?P<add_minutes>{_NUMBER})\s+minutes\s*\.\s*During\s+the\s+final\s+"
+    rf"(?P<leak_minutes>{_NUMBER})\s+minutes\s*,\s*(?:a|the)\s+leak\s+"
+    rf"simultaneously\s+drains\s+(?P<leak_rate>{_NUMBER})\s+"
+    rf"(?P<leak_unit>[A-Za-z]+)\s+per\s+minute\s*\.\s*How\s+many\s+"
+    rf"(?P<question_unit>[A-Za-z]+)\s+are\s+in\s+the\s+tank\s+at\s+the\s+end\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _tank_overlapping_rates(prompt: str) -> DeterministicAttempt | None:
+    match = _TANK_OVERLAPPING_RATES.fullmatch(prompt)
+    if match is None:
+        return None
+    units = [
+        match.group(name)
+        for name in ("initial_unit", "add_unit", "leak_unit", "question_unit")
+    ]
+    if any(not _same_word(units[0], unit) for unit in units[1:]):
+        return None
+    values = {
+        name: _number(match.group(name))
+        for name in (
+            "initial",
+            "add_rate",
+            "add_minutes",
+            "leak_minutes",
+            "leak_rate",
+        )
+    }
+    if any(value is None for value in values.values()):
+        return None
+    initial = values["initial"]
+    add_rate = values["add_rate"]
+    add_minutes = values["add_minutes"]
+    leak_minutes = values["leak_minutes"]
+    leak_rate = values["leak_rate"]
+    assert all(
+        value is not None
+        for value in (initial, add_rate, add_minutes, leak_minutes, leak_rate)
+    )
+    assert initial is not None
+    assert add_rate is not None
+    assert add_minutes is not None
+    assert leak_minutes is not None
+    assert leak_rate is not None
+    if (
+        initial < 0
+        or add_rate <= 0
+        or add_minutes <= 0
+        or leak_minutes <= 0
+        or leak_rate <= 0
+        or leak_minutes > add_minutes
+    ):
+        return None
+    unit = units[0].casefold()
+    try:
+        solved = solve_arithmetic(
+            {
+                "inputs": {
+                    "initial": {"value": _text(initial), "unit": unit},
+                    "add_rate": _text(add_rate),
+                    "add_minutes": _text(add_minutes),
+                    "leak_rate": _text(leak_rate),
+                    "leak_minutes": _text(leak_minutes),
+                },
+                "steps": [
+                    {
+                        "name": "added",
+                        "op": "multiply",
+                        "args": [{"ref": "add_rate"}, {"ref": "add_minutes"}],
+                        "unit": unit,
+                    },
+                    {
+                        "name": "leaked",
+                        "op": "multiply",
+                        "args": [{"ref": "leak_rate"}, {"ref": "leak_minutes"}],
+                        "unit": unit,
+                    },
+                    {
+                        "name": "before_leak",
+                        "op": "add",
+                        "args": [{"ref": "initial"}, {"ref": "added"}],
+                    },
+                    {
+                        "name": "final",
+                        "op": "subtract",
+                        "args": [{"ref": "before_leak"}, {"ref": "leaked"}],
+                    },
+                ],
+                "result": "final",
+            }
+        )
+    except SolverError:
+        return None
+    if solved.value < 0:
+        return None
+    added = solved.values["added"].value
+    leaked = solved.values["leaked"].value
+    answer = (
+        f"The pump adds {_text(added)} {unit} ({_text(add_rate)} * "
+        f"{_text(add_minutes)}), the leak removes {_text(leaked)} {unit} "
+        f"({_text(leak_rate)} * {_text(leak_minutes)}), and the tank ends with "
+        f"{_text(solved.value)} {unit} ({_text(initial)} + {_text(added)} - "
+        f"{_text(leaked)})."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        (
+            "complete overlapping-rate tank grammar matched",
+            "pump and final-interval leak durations executed independently",
+        ),
+        "The initial quantity, full pump interval, and overlapping final leak interval were parsed and executed exactly.",
+    )
+
+
+_AREA_REMAINDER_SPLIT = re.compile(
+    rf"^\s*A\s+(?P<total>{_NUMBER})"
+    r"(?:-square-(?P<hyphen_unit>[A-Za-z]+)|\s+square\s+(?P<spaced_unit>[A-Za-z]+))\s+"
+    r"(?P<place>[A-Za-z][A-Za-z -]{0,50}?)\s+uses\s+"
+    rf"(?P<percent>{_NUMBER})\s*%\s+of\s+its\s+area\s+for\s+"
+    r"(?P<used>[A-Za-z][A-Za-z -]{0,30}?)\s*\.\s*The\s+remaining\s+area\s+"
+    r"is\s+divided\s+equally\s+between\s+"
+    r"(?P<first>[A-Za-z][A-Za-z -]{0,30}?)\s+and\s+"
+    r"(?P<second>[A-Za-z][A-Za-z -]{0,30}?)\s*\.\s*How\s+many\s+square\s+"
+    r"(?P<question_unit>[A-Za-z]+)\s+are\s+used\s+for\s+"
+    r"(?P<asked>[A-Za-z][A-Za-z -]{0,30}?)\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _area_remainder_split(prompt: str) -> DeterministicAttempt | None:
+    match = _AREA_REMAINDER_SPLIT.fullmatch(prompt)
+    if match is None:
+        return None
+    unit = match.group("hyphen_unit") or match.group("spaced_unit")
+    if unit is None or not _same_word(unit, match.group("question_unit")):
+        return None
+
+    def normalized(name: str) -> str:
+        return " ".join(match.group(name).casefold().split())
+
+    used, first, second, asked = (
+        normalized(name) for name in ("used", "first", "second", "asked")
+    )
+    if (
+        any(re.search(r"\band\b", value) for value in (used, first, second, asked))
+        or len({first, second}) != 2
+        or used in {first, second}
+        or asked not in {first, second}
+    ):
+        return None
+    total = _number(match.group("total"))
+    percent = _number(match.group("percent"))
+    if total is None or percent is None or total <= 0 or not (0 < percent < 100):
+        return None
+    area_unit = f"square {match.group('question_unit').casefold()}"
+    try:
+        solved = solve_arithmetic(
+            {
+                "inputs": {
+                    "total": {"value": _text(total), "unit": area_unit},
+                    "percent": _text(percent),
+                },
+                "steps": [
+                    {
+                        "name": "remaining",
+                        "op": "remaining_after_percent",
+                        "args": [{"ref": "total"}, {"ref": "percent"}],
+                    },
+                    {
+                        "name": "share",
+                        "op": "divide",
+                        "args": [{"ref": "remaining"}, "2"],
+                    },
+                ],
+                "result": "share",
+            }
+        )
+    except SolverError:
+        return None
+    remaining = solved.values["remaining"].value
+    answer = (
+        f"After {used}, {_text(remaining)} {area_unit} remain; {asked} receives "
+        f"{_text(solved.value)} {area_unit} "
+        f"({_text(total)} * (1 - {_text(percent)}%) / 2)."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        (
+            "complete two-way remaining-area grammar matched",
+            "distinct named categories and requested share verified",
+        ),
+        "The used percentage was removed and the exact remainder was divided between exactly two categories.",
+    )
+
+
+_GENERAL_VALUE_LIMIT = Decimal("1000000000000")
+
+
+def _bounded_decimal(value: Decimal | None, *, allow_zero: bool = False) -> bool:
+    if (
+        value is None
+        or value > _GENERAL_VALUE_LIMIT
+        or len(value.as_tuple().digits) > 18
+        or value.as_tuple().exponent < -6
+    ):
+        return False
+    return value >= 0 if allow_zero else value > 0
+
+
+def _bounded_integer(
+    value: Decimal | None, *, minimum: int = 1, maximum: int = 1_000_000_000
+) -> int | None:
+    if (
+        value is None
+        or value != value.to_integral_value()
+        or value < minimum
+        or value > maximum
+    ):
+        return None
+    return int(value)
+
+
+def _fraction_to_cents(value: Fraction) -> Decimal:
+    scaled = value * 100
+    quotient, remainder = divmod(scaled.numerator, scaled.denominator)
+    if remainder * 2 >= scaled.denominator:
+        quotient += 1
+    return Decimal(quotient) / Decimal(100)
+
+
+_COMPACT_RECIPE_COST = re.compile(
+    rf"^\s*A\s+recipe\s+needs\s+(?P<amount>{_NUMBER})\s+"
+    r"(?P<measure>[A-Za-z]+)\s+(?P<ingredient>[A-Za-z][A-Za-z -]{0,30}?)\s+"
+    rf"for\s+(?P<base>{_NUMBER})\s+(?P<item>[A-Za-z]+)\s*\.\s*How\s+many\s+"
+    r"(?P<question_measure>[A-Za-z]+)\s+for\s+"
+    rf"(?P<target>{_NUMBER})\s+(?P<question_item>[A-Za-z]+)\s*,\s*and\s+at\s+"
+    rf"\$(?P<price>{_NUMBER})\s+per\s+(?P<price_measure>[A-Za-z]+)\s+"
+    r"what\s+is\s+the\s+cost\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _compact_recipe_cost(prompt: str) -> DeterministicAttempt | None:
+    match = _COMPACT_RECIPE_COST.fullmatch(prompt)
+    if match is None:
+        return None
+    if not all(
+        _same_word(match.group("measure"), match.group(name))
+        for name in ("question_measure", "price_measure")
+    ) or not _same_word(match.group("item"), match.group("question_item")):
+        return None
+    amount, base, target, price = (
+        _number(match.group(name)) for name in ("amount", "base", "target", "price")
+    )
+    if not all(_bounded_decimal(value) for value in (amount, base, target, price)):
+        return None
+    assert amount is not None and base is not None
+    assert target is not None and price is not None
+    quantity = _terminating_fraction(
+        Fraction(amount) * Fraction(target) / Fraction(base)
+    )
+    if quantity is None:
+        return None
+    raw_cost = quantity * price
+    if quantity > _GENERAL_VALUE_LIMIT or raw_cost > _GENERAL_VALUE_LIMIT:
+        return None
+    cost = raw_cost.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    measure = match.group("question_measure").casefold()
+    ingredient = " ".join(match.group("ingredient").casefold().split())
+    item = match.group("question_item").casefold()
+    answer = (
+        f"{_text(target)} {item} need {_text(quantity)} {measure} of {ingredient}; "
+        f"the cost is ${_text(cost, places=2)} "
+        f"({_text(amount)} * {_text(target)} / {_text(base)} * "
+        f"${_text(price, places=2)})."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        ("compact recipe grammar matched", "exact terminating proportion and cent cost verified"),
+        "The requested quantity and its unit cost were calculated from one fully matched proportion.",
+    )
+
+
+_GROWTH_PREFIX = (
+    r"^\s*(?:An?|The)\s+(?P<subject>[A-Za-z][A-Za-z -]{0,40}?)\s+has\s+"
+    rf"(?:(?P<currency>\$)(?P<money>{_NUMBER})|"
+    rf"(?P<count>{_NUMBER})\s+(?P<count_unit>residents?|people))\s+and\s+grows\s+by\s+"
+)
+_GROWTH_TWO_RATES = re.compile(
+    _GROWTH_PREFIX
+    + rf"(?P<first>{_NUMBER})\s*%\s+one\s+year\s+and\s+"
+    + rf"(?P<second>{_NUMBER})\s*%\s+the\s+next\s*\.\s*"
+    + r"What\s+is\s+the\s+final\s+(?P<result>population|balance)\s*\?\s*$",
+    re.IGNORECASE,
+)
+_GROWTH_ANNUAL = re.compile(
+    _GROWTH_PREFIX
+    + rf"(?P<rate>{_NUMBER})\s*%\s+annually\s+for\s+"
+    + rf"(?P<years>{_NUMBER})\s+years\s*\.\s*"
+    + r"What\s+is\s+the\s+(?:final\s+)?(?P<result>population|balance)\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _sequential_growth(prompt: str) -> DeterministicAttempt | None:
+    match = _GROWTH_TWO_RATES.fullmatch(prompt)
+    annual = False
+    if match is None:
+        match = _GROWTH_ANNUAL.fullmatch(prompt)
+        annual = match is not None
+    if match is None:
+        return None
+    currency = match.group("currency") is not None
+    if currency != (match.group("result").casefold() == "balance"):
+        return None
+    initial = _number(match.group("money") or match.group("count"))
+    if not _bounded_decimal(initial):
+        return None
+    assert initial is not None
+    factors: list[tuple[Decimal, int]] = []
+    if annual:
+        rate = _number(match.group("rate"))
+        years = _bounded_integer(_number(match.group("years")), maximum=50)
+        if rate is None or not (0 < rate <= 100) or years is None:
+            return None
+        factors.append((rate, years))
+    else:
+        first = _number(match.group("first"))
+        second = _number(match.group("second"))
+        if first is None or second is None or not (0 < first <= 100) or not (0 < second <= 100):
+            return None
+        factors.extend(((first, 1), (second, 1)))
+    exact = Fraction(initial)
+    for rate, count in factors:
+        exact *= (Fraction(1) + Fraction(rate) / 100) ** count
+    if abs(exact) > 10**18:
+        return None
+    if currency:
+        final = _fraction_to_cents(exact)
+        factor_text = " * ".join(
+            f"(1 + {_text(rate)}%)" + (f"^{count}" if count != 1 else "")
+            for rate, count in factors
+        )
+        answer = (
+            f"Final balance: ${_text(final, places=2)} "
+            f"(${_text(initial, places=2)} * {factor_text})."
+        )
+    else:
+        if exact.denominator != 1:
+            return None
+        final_count = exact.numerator
+        unit = match.group("count_unit").casefold()
+        factor_text = " * ".join(
+            f"(1 + {_text(rate)}%)" + (f"^{count}" if count != 1 else "")
+            for rate, count in factors
+        )
+        answer = (
+            f"Final population: {final_count} {unit} "
+            f"({_text(initial)} * {factor_text})."
+        )
+    return _attempt(
+        answer,
+        Category.MATH,
+        ("complete sequential-growth grammar matched", "all compounding factors evaluated as exact fractions"),
+        "The initial balance or population was compounded in the stated order without additive-percent shortcuts.",
+    )
+
+
+_TWO_LEG_DISTANCE = re.compile(
+    r"^\s*(?:An?|The)\s+(?P<traveller>[A-Za-z][A-Za-z -]{0,30}?)\s+travels\s+"
+    rf"(?P<first_rate>{_NUMBER})\s+(?P<first_distance_unit>[A-Za-z]+)\s+per\s+"
+    r"(?P<first_rate_time>[A-Za-z]+)\s+for\s+"
+    rf"(?P<first_time>{_NUMBER})\s+(?P<first_time_unit>[A-Za-z]+)\s*,\s*then\s+"
+    rf"(?P<second_rate>{_NUMBER})\s+(?P<second_distance_unit>[A-Za-z]+)\s+per\s+"
+    r"(?P<second_rate_time>[A-Za-z]+)\s+for\s+"
+    rf"(?P<second_time>{_NUMBER})\s+(?P<second_time_unit>[A-Za-z]+)\s*\.\s*"
+    r"What\s+is\s+the\s+total\s+distance\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _two_leg_distance(prompt: str) -> DeterministicAttempt | None:
+    match = _TWO_LEG_DISTANCE.fullmatch(prompt)
+    if match is None:
+        return None
+    if not _same_word(match.group("first_distance_unit"), match.group("second_distance_unit")):
+        return None
+    time_units = (
+        match.group("first_rate_time"),
+        match.group("first_time_unit"),
+        match.group("second_rate_time"),
+        match.group("second_time_unit"),
+    )
+    if any(not _same_word(time_units[0], value) for value in time_units[1:]):
+        return None
+    first_rate, first_time, second_rate, second_time = (
+        _number(match.group(name))
+        for name in ("first_rate", "first_time", "second_rate", "second_time")
+    )
+    if not all(
+        _bounded_decimal(value)
+        for value in (first_rate, first_time, second_rate, second_time)
+    ):
+        return None
+    assert first_rate is not None and first_time is not None
+    assert second_rate is not None and second_time is not None
+    first_distance = first_rate * first_time
+    second_distance = second_rate * second_time
+    total = first_distance + second_distance
+    if total > _GENERAL_VALUE_LIMIT:
+        return None
+    unit = match.group("first_distance_unit").casefold()
+    answer = (
+        f"The two legs cover {_text(first_distance)} {unit} and "
+        f"{_text(second_distance)} {unit}; total distance is {_text(total)} {unit} "
+        f"({_text(first_rate)} * {_text(first_time)} + {_text(second_rate)} * "
+        f"{_text(second_time)})."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        ("complete two-leg constant-rate grammar matched", "distance and time units agree across both legs"),
+        "Each leg's rate was multiplied by its duration before the distances were added.",
+    )
+
+
+_WITHOUT_REPLACEMENT = re.compile(
+    rf"^\s*A\s+bag\s+has\s+(?P<first_count>{_NUMBER})\s+"
+    r"(?P<first_color>[A-Za-z]+)\s+and\s+"
+    rf"(?P<second_count>{_NUMBER})\s+(?P<second_color>[A-Za-z]+)\s+balls\s*\.\s*"
+    r"Two\s+are\s+drawn\s+without\s+replacement\s*\.\s*What\s+is\s+the\s+"
+    r"probability\s+both\s+are\s+(?P<asked_color>[A-Za-z]+)\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _two_draw_probability(prompt: str) -> DeterministicAttempt | None:
+    match = _WITHOUT_REPLACEMENT.fullmatch(prompt)
+    if match is None:
+        return None
+    first_color = match.group("first_color").casefold()
+    second_color = match.group("second_color").casefold()
+    asked = match.group("asked_color").casefold()
+    if first_color == second_color or asked not in {first_color, second_color}:
+        return None
+    first = _bounded_integer(_number(match.group("first_count")), maximum=1_000_000)
+    second = _bounded_integer(_number(match.group("second_count")), maximum=1_000_000)
+    if first is None or second is None:
+        return None
+    winning = first if asked == first_color else second
+    total = first + second
+    if winning < 2 or total < 2:
+        return None
+    probability = Fraction(winning, total) * Fraction(winning - 1, total - 1)
+    decimal = _terminating_fraction(probability)
+    fraction_text = f"{probability.numerator}/{probability.denominator}"
+    decimal_text = f" = {_text(decimal)}" if decimal is not None else ""
+    answer = (
+        f"The probability is {fraction_text}{decimal_text} "
+        f"({winning}/{total} * {winning - 1}/{total - 1})."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        ("complete two-draw without-replacement grammar matched", "exact probability reduced as a Fraction"),
+        "The second target count and total were each reduced by one after the first draw.",
+    )
+
+
+_TIER_CHARGE = re.compile(
+    r"^\s*(?:An?|The)\s+(?P<service>[A-Za-z][A-Za-z -]{0,30}?)\s+charges\s+"
+    rf"\$(?P<base>{_NUMBER})\s+for\s+the\s+first\s+"
+    rf"(?P<included>{_NUMBER})\s+(?P<included_unit>[A-Za-z]+)\s+and\s+"
+    rf"\$(?P<rate>{_NUMBER})\s+for\s+each\s+additional\s+"
+    r"(?P<rate_unit>[A-Za-z]+)\s*\.\s*What\s+does\s+"
+    rf"(?P<total>{_NUMBER})\s+(?P<question_unit>[A-Za-z]+)\s+cost\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _tier_charge(prompt: str) -> DeterministicAttempt | None:
+    match = _TIER_CHARGE.fullmatch(prompt)
+    if match is None or not all(
+        _same_word(match.group("included_unit"), match.group(name))
+        for name in ("rate_unit", "question_unit")
+    ):
+        return None
+    base = _number(match.group("base"))
+    rate = _number(match.group("rate"))
+    included = _bounded_integer(_number(match.group("included")))
+    total = _bounded_integer(_number(match.group("total")))
+    if (
+        not _bounded_decimal(base)
+        or not _bounded_decimal(rate, allow_zero=True)
+        or included is None
+        or total is None
+        or total < included
+    ):
+        return None
+    assert base is not None and rate is not None
+    additional = total - included
+    raw_cost = base + rate * additional
+    if raw_cost > _GENERAL_VALUE_LIMIT:
+        return None
+    cost = raw_cost.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    answer = (
+        f"The total cost is ${_text(cost, places=2)}: "
+        f"${_text(base, places=2)} + {additional} * ${_text(rate, places=2)}."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        ("complete fixed-plus-additional tier grammar matched", "included and additional unit counts verified as integers"),
+        "Only units beyond the included tier were multiplied by the additional-unit rate.",
+    )
+
+
+_LINEAR_WORD_MULTIPLIER = re.compile(
+    rf"^\s*After\s+(?P<operation>adding|subtracting)\s+(?P<amount>{_NUMBER})\s+"
+    r"(?P<preposition>to|from)\s+a\s+number\s+and\s+"
+    r"(?P<multiplier_word>doubling|tripling|quadrupling)\s+the\s+result\s*,\s*"
+    rf"the\s+answer\s+is\s+(?P<value>{_NUMBER})\s*\.\s*"
+    r"What\s+is\s+the\s+number\s*\?\s*$",
+    re.IGNORECASE,
+)
+_LINEAR_NUMERIC_MULTIPLIER = re.compile(
+    rf"^\s*After\s+(?P<operation>adding|subtracting)\s+(?P<amount>{_NUMBER})\s+"
+    r"(?P<preposition>to|from)\s+a\s+number\s+and\s+multiplying\s+the\s+result\s+by\s+"
+    rf"(?P<multiplier>{_NUMBER})\s*,\s*the\s+answer\s+is\s+"
+    rf"(?P<value>{_NUMBER})\s*\.\s*What\s+is\s+the\s+number\s*\?\s*$",
+    re.IGNORECASE,
+)
+
+
+def _simple_linear(prompt: str) -> DeterministicAttempt | None:
+    match = _LINEAR_WORD_MULTIPLIER.fullmatch(prompt)
+    if match is not None:
+        multiplier = Decimal(
+            {"doubling": 2, "tripling": 3, "quadrupling": 4}[
+                match.group("multiplier_word").casefold()
+            ]
+        )
+    else:
+        match = _LINEAR_NUMERIC_MULTIPLIER.fullmatch(prompt)
+        if match is None:
+            return None
+        multiplier = _number(match.group("multiplier"))
+        if multiplier is None:
+            return None
+    operation = match.group("operation").casefold()
+    preposition = match.group("preposition").casefold()
+    if (operation, preposition) not in {("adding", "to"), ("subtracting", "from")}:
+        return None
+    amount = _number(match.group("amount"))
+    value = _number(match.group("value"))
+    if not all(_bounded_decimal(item) for item in (amount, multiplier, value)):
+        return None
+    assert amount is not None and multiplier is not None and value is not None
+    divided = _terminating_fraction(Fraction(value) / Fraction(multiplier))
+    if divided is None:
+        return None
+    number = divided - amount if operation == "adding" else divided + amount
+    if abs(number) > _GENERAL_VALUE_LIMIT:
+        return None
+    sign = "+" if operation == "adding" else "-"
+    answer = (
+        f"The number is {_text(number)}: "
+        f"({_text(number)} {sign} {_text(amount)}) * {_text(multiplier)} = "
+        f"{_text(value)}."
+    )
+    return _attempt(
+        answer,
+        Category.MATH,
+        ("complete one-variable linear grammar matched", "inverse division and offset evaluated exactly"),
+        "The multiplication was inverted before the stated addition or subtraction was reversed.",
     )
 
 
@@ -1702,7 +2336,20 @@ def solve_deterministic(prompt: str) -> DeterministicAttempt | None:
         return ordered
     category = classify_prompt(prompt).category
     if category is Category.MATH:
-        candidates = (_discount_tax(prompt), _recipe_cost(prompt), _floor_cost(prompt), _inventory(prompt))
+        candidates = (
+            _discount_tax(prompt),
+            _tank_overlapping_rates(prompt),
+            _area_remainder_split(prompt),
+            _compact_recipe_cost(prompt),
+            _sequential_growth(prompt),
+            _two_leg_distance(prompt),
+            _two_draw_probability(prompt),
+            _tier_charge(prompt),
+            _simple_linear(prompt),
+            _recipe_cost(prompt),
+            _floor_cost(prompt),
+            _inventory(prompt),
+        )
     elif category is Category.LOGIC:
         candidates = (
             _bijection(prompt),

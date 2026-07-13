@@ -32,6 +32,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("dataset", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--per-category", type=int, default=4)
+    parser.add_argument("--offset-per-category", type=int, default=0)
     parser.add_argument(
         "--categories",
         nargs="+",
@@ -46,13 +47,15 @@ def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if not 1 <= args.per_category <= 20:
         raise SystemExit("--per-category must be in [1, 20]")
+    if not 0 <= args.offset_per_category <= 47:
+        raise SystemExit("--offset-per-category must be in [0, 47]")
     tasks = load_eval_tasks(args.dataset)
     categories = tuple(TaskCategory(value) for value in args.categories)
     selected = tuple(
         task
         for category in categories
         for task in [item for item in tasks if item.category is category][
-            : args.per_category
+            args.offset_per_category : args.offset_per_category + args.per_category
         ]
     )
     if len(selected) != len(categories) * args.per_category:

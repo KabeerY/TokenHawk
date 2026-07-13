@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 from typing import Any, Callable, Mapping, Protocol
@@ -67,6 +68,22 @@ class LocalGeneration:
     finish_reason: str
 
 
+_SAFE_CACHE_TYPES = frozenset(
+    {
+        "f32",
+        "f16",
+        "bf16",
+        "q8_0",
+        "q4_0",
+        "q4_1",
+        "iq4_nl",
+        "q5_0",
+        "q5_1",
+    }
+)
+_FLASH_ATTENTION_CHOICES = frozenset({"auto", "on", "off"})
+
+
 def _finite_float(
     source: Mapping[str, str], name: str, default: float, minimum: float, maximum: float
 ) -> float:
@@ -97,6 +114,21 @@ def _integer(
     return value
 
 
+def _optional_integer(
+    source: Mapping[str, str], name: str, minimum: int, maximum: int
+) -> int | None:
+    raw = source.get(name, "").strip()
+    if not raw:
+        return None
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer") from exc
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}")
+    return value
+
+
 def _boolean(source: Mapping[str, str], name: str, default: bool) -> bool:
     raw = source.get(name, "").strip().casefold()
     if not raw:
@@ -106,6 +138,29 @@ def _boolean(source: Mapping[str, str], name: str, default: bool) -> bool:
     if raw in {"0", "false", "no", "off"}:
         return False
     raise ValueError(f"{name} must be a boolean")
+
+
+def _optional_boolean(source: Mapping[str, str], name: str) -> bool | None:
+    raw = source.get(name, "").strip().casefold()
+    if not raw:
+        return None
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} must be a boolean")
+
+
+def _optional_choice(
+    source: Mapping[str, str], name: str, choices: frozenset[str]
+) -> str | None:
+    raw = source.get(name, "").strip().casefold()
+    if not raw:
+        return None
+    if raw not in choices:
+        rendered = ", ".join(sorted(choices))
+        raise ValueError(f"{name} must be one of: {rendered}")
+    return raw
 
 
 def _lora_scales(
@@ -151,6 +206,7 @@ class LocalSamplingConfig:
     presence_penalty: float = 0.0
     seed: int = 1
     enable_thinking: bool = False
+    structured_sentiment: bool = True
     lora_adapter_id: int = 0
     lora_scales: tuple[tuple[Category, float], ...] = ()
 
@@ -174,6 +230,9 @@ class LocalSamplingConfig:
             enable_thinking=_boolean(
                 source, "TOKENHAWK_LOCAL_ENABLE_THINKING", False
             ),
+            structured_sentiment=_boolean(
+                source, "TOKENHAWK_LOCAL_STRUCTURED_SENTIMENT", True
+            ),
             lora_adapter_id=_integer(
                 source, "TOKENHAWK_LOCAL_LORA_ADAPTER_ID", 0, 0, 65_535
             ),
@@ -182,15 +241,30 @@ class LocalSamplingConfig:
 
 
 _SYSTEM_PROMPTS = {
-    Category.FACTUAL: "Answer accurately and concisely. Cover every requested distinction or part.",
-    Category.MATH: "Solve carefully. Give the final value, units, and only the calculation needed to verify it.",
+    Category.FACTUAL: (
+        "Answer accurately and completely in at most four concise sentences. Make "
+        "every requested relationship, difference, use, mechanism, and important "
+        "qualification explicit rather than implied. Silently check that every "
+        "clause of the question is answered. Add no preamble, repetition, generic "
+        "limitation, common-misconception aside, or unasked fact."
+    ),
+    Category.MATH: (
+        "Solve with one compact arithmetic expression and evaluate it. Return only "
+        "that calculation followed by a final-answer phrase, using at most two short "
+        "lines. Include every requested value and unit. Never narrate, guess first, "
+        "or self-correct."
+    ),
     Category.SENTIMENT: (
         "Classify sentiment. Return JSON only with l as Positive, Negative, Neutral, or Mixed; "
         "p as positive evidence, n as negative evidence, and u as neutral/context evidence. "
         "Include every relevant polarity and keep evidence concise."
     ),
     Category.SUMMARY: "Preserve the important meaning and obey every exact sentence, bullet, and word constraint.",
-    Category.NER: "Extract every named entity requested, preserve exact spans, use only the requested entity types, and add no commentary.",
+    Category.NER: (
+        "Extract every named entity requested and preserve exact spans. Return one "
+        "line per entity as TYPE: exact span, in source order; use only the requested "
+        "types, never combine entities on one line, and add no commentary."
+    ),
     Category.DEBUG: "Briefly identify the bug, then give the complete corrected implementation unless the task requests code only. Preserve the signature and edge cases.",
     Category.LOGIC: "Satisfy every constraint. Return the requested assignment or conclusion with a minimal verification.",
     Category.CODE: (
@@ -201,6 +275,11 @@ _SYSTEM_PROMPTS = {
         "adjacency, tie-breaks, duplicates, and empty inputs."
     ),
 }
+
+_PLAIN_SENTIMENT_PROMPT = (
+    "Classify as Positive, Negative, or Neutral and explain all relevant positive "
+    "and negative evidence. Return exactly one line shaped: Label — one concise reason"
+)
 
 _OUTPUT_CAPS = {
     Category.FACTUAL: 180,
@@ -282,6 +361,23 @@ def _render_sentiment_kernel(content: str) -> str:
         raise LocalModelError("sentiment kernel could not be rendered") from exc
 
 
+def _normalize_plain_sentiment(content: str) -> str:
+    """Join a separate label fragment to its one-sentence explanation."""
+
+    candidate = content.strip()
+    match = re.fullmatch(
+        r"(?is)(positive|negative|neutral|mixed)\s*[.:\-–—]\s*(.+)",
+        candidate,
+    )
+    if match is None:
+        return candidate
+    label = match.group(1).title()
+    if label == "Mixed":
+        label = "Positive"
+    reason = re.sub(r"\s+", " ", match.group(2)).strip()
+    return f"{label} — {reason}"
+
+
 class LlamaClient:
     def __init__(
         self,
@@ -295,6 +391,7 @@ class LlamaClient:
         presence_penalty: float = 0.0,
         seed: int = 1,
         enable_thinking: bool = False,
+        structured_sentiment: bool = True,
         lora_adapter_id: int = 0,
         lora_scales: Mapping[Category, float] | None = None,
         transport: JsonTransport | None = None,
@@ -327,6 +424,7 @@ class LlamaClient:
         self.presence_penalty = presence_penalty
         self.seed = seed
         self.enable_thinking = bool(enable_thinking)
+        self.structured_sentiment = bool(structured_sentiment)
         self.lora_adapter_id = lora_adapter_id
         self.lora_scales = validated_scales
         self.transport = UrllibJsonTransport() if transport is None else transport
@@ -341,10 +439,15 @@ class LlamaClient:
         cap = _OUTPUT_CAPS[category] if max_tokens is None else max_tokens
         if not 1 <= cap <= 2048:
             raise ValueError("max_tokens outside safe range")
+        system_prompt = (
+            _PLAIN_SENTIMENT_PROMPT
+            if category is Category.SENTIMENT and not self.structured_sentiment
+            else _SYSTEM_PROMPTS[category]
+        )
         payload = {
             "model": self.model,
             "messages": [
-                {"role": "system", "content": _SYSTEM_PROMPTS[category]},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt},
             ],
             "temperature": self.temperature,
@@ -356,7 +459,7 @@ class LlamaClient:
             "max_tokens": cap,
             "stream": False,
         }
-        if category is Category.SENTIMENT:
+        if category is Category.SENTIMENT and self.structured_sentiment:
             payload["response_format"] = _SENTIMENT_SCHEMA
         lora_scale = self.lora_scales.get(category)
         if lora_scale is not None:
@@ -377,11 +480,14 @@ class LlamaClient:
             raise LocalModelError("malformed local completion") from exc
         if not isinstance(content, str) or not content.strip():
             raise LocalModelError("empty local completion")
-        visible_content = (
-            _render_sentiment_kernel(content)
-            if category is Category.SENTIMENT
-            else content.strip()
-        )
+        if category is Category.SENTIMENT:
+            visible_content = (
+                _render_sentiment_kernel(content)
+                if self.structured_sentiment
+                else _normalize_plain_sentiment(content)
+            )
+        else:
+            visible_content = content.strip()
         return LocalGeneration(
             content=visible_content,
             prompt_tokens=prompt_tokens,
@@ -400,6 +506,12 @@ class LlamaServerConfig:
     context_size: int = 4096
     startup_seconds: float = 90.0
     lora_adapter: Path | None = None
+    batch_size: int | None = None
+    ubatch_size: int | None = None
+    cache_type_k: str | None = None
+    cache_type_v: str | None = None
+    flash_attention: str | None = None
+    mmap: bool | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "LlamaServerConfig":
@@ -414,11 +526,54 @@ class LlamaServerConfig:
             context_size=int(source.get("TOKENHAWK_LOCAL_CONTEXT", "4096")),
             startup_seconds=float(source.get("TOKENHAWK_LOCAL_STARTUP_SECONDS", "90")),
             lora_adapter=Path(lora_adapter) if lora_adapter else None,
+            batch_size=_optional_integer(
+                source, "TOKENHAWK_LOCAL_BATCH_SIZE", 1, 8192
+            ),
+            ubatch_size=_optional_integer(
+                source, "TOKENHAWK_LOCAL_UBATCH_SIZE", 1, 8192
+            ),
+            cache_type_k=_optional_choice(
+                source, "TOKENHAWK_LOCAL_CACHE_TYPE_K", _SAFE_CACHE_TYPES
+            ),
+            cache_type_v=_optional_choice(
+                source, "TOKENHAWK_LOCAL_CACHE_TYPE_V", _SAFE_CACHE_TYPES
+            ),
+            flash_attention=_optional_choice(
+                source, "TOKENHAWK_LOCAL_FLASH_ATTENTION", _FLASH_ATTENTION_CHOICES
+            ),
+            mmap=_optional_boolean(source, "TOKENHAWK_LOCAL_MMAP"),
         )
 
     def command(self) -> tuple[str, ...]:
         if self.threads < 1 or self.context_size < 512 or not 1 <= self.port <= 65535:
             raise ValueError("invalid local server configuration")
+        for name, value in (
+            ("batch_size", self.batch_size),
+            ("ubatch_size", self.ubatch_size),
+        ):
+            if value is not None and (
+                type(value) is not int or not 1 <= value <= 8192
+            ):
+                raise ValueError(f"invalid local server {name}")
+        if (
+            self.batch_size is not None
+            and self.ubatch_size is not None
+            and self.ubatch_size > self.batch_size
+        ):
+            raise ValueError("local server ubatch_size cannot exceed batch_size")
+        for name, value in (
+            ("cache_type_k", self.cache_type_k),
+            ("cache_type_v", self.cache_type_v),
+        ):
+            if value is not None and value not in _SAFE_CACHE_TYPES:
+                raise ValueError(f"invalid local server {name}")
+        if (
+            self.flash_attention is not None
+            and self.flash_attention not in _FLASH_ATTENTION_CHOICES
+        ):
+            raise ValueError("invalid local server flash_attention")
+        if self.mmap is not None and type(self.mmap) is not bool:
+            raise ValueError("invalid local server mmap")
         command = (
             str(self.binary),
             "-m",
@@ -433,8 +588,20 @@ class LlamaServerConfig:
             str(self.context_size),
             "-np",
             "1",
-            "--log-disable",
         )
+        if self.batch_size is not None:
+            command += ("-b", str(self.batch_size))
+        if self.ubatch_size is not None:
+            command += ("-ub", str(self.ubatch_size))
+        if self.cache_type_k is not None:
+            command += ("--cache-type-k", self.cache_type_k)
+        if self.cache_type_v is not None:
+            command += ("--cache-type-v", self.cache_type_v)
+        if self.flash_attention is not None:
+            command += ("--flash-attn", self.flash_attention)
+        if self.mmap is not None:
+            command += ("--mmap" if self.mmap else "--no-mmap",)
+        command += ("--log-disable",)
         if self.lora_adapter is None:
             return command
         # Load the adapter inactive so measured request-level scales decide

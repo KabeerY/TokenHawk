@@ -1,9 +1,9 @@
-"""Conservative repair for omitted named event entities in remote NER answers.
+"""Conservative repair for omitted suffix-marked organizations in NER answers.
 
 This module does not attempt general named-entity recognition. It covers one
-high-precision shape that remote models occasionally split into a location and
-a generic noun: a title-cased name ending in ``Forum``, ``Conference``, or
-``Summit``. Ambiguous prompts are deliberately left unchanged.
+high-precision shape that models occasionally omit: a title-cased name ending
+in a conventional organization suffix. Ambiguous prompts are deliberately left
+unchanged.
 """
 
 from __future__ import annotations
@@ -15,11 +15,37 @@ from .classify import Category, classify_prompt
 from .io import Result, Task
 
 
-_EVENT_SUFFIXES = frozenset({"Forum", "Conference", "Summit"})
+_ORGANIZATION_SUFFIXES = frozenset(
+    {
+        "Agency",
+        "Association",
+        "Bank",
+        "Company",
+        "Conference",
+        "Corp",
+        "Corporation",
+        "Council",
+        "FC",
+        "Forum",
+        "Foundation",
+        "Inc",
+        "Institute",
+        "Laboratory",
+        "Labs",
+        "Ltd",
+        "Summit",
+        "United",
+        "University",
+    }
+)
 _LEADING_NON_NAME_WORDS = frozenset(
     {"A", "An", "At", "During", "From", "In", "Join", "On", "The", "To"}
 )
 _WORD_RE = re.compile(r"[^\W_]+(?:[&'’.-][^\W_]+)*", flags=re.UNICODE)
+_LABELED_ENTITY_LINE_RE = re.compile(
+    r"^\s*(?:PERSON|ORGANIZATION|LOCATION|DATE)\s*:\s*\S.*$",
+    flags=re.IGNORECASE,
+)
 
 
 def _is_title_token(token: str) -> bool:
@@ -27,12 +53,12 @@ def _is_title_token(token: str) -> bool:
     return bool(first_letter and first_letter.isupper())
 
 
-def _named_event_candidates(prompt: str) -> tuple[str, ...]:
+def _named_organization_candidates(prompt: str) -> tuple[str, ...]:
     words = tuple(_WORD_RE.finditer(prompt))
     candidates: list[str] = []
 
     for suffix_index, suffix_match in enumerate(words):
-        if suffix_match.group(0) not in _EVENT_SUFFIXES:
+        if suffix_match.group(0) not in _ORGANIZATION_SUFFIXES:
             continue
 
         start_index = suffix_index
@@ -79,7 +105,20 @@ def repair_remote_ner_answer(task: Task, result: Result) -> Result:
     if not result.answer.strip():
         return result
 
-    candidates = _named_event_candidates(task.prompt)
+    lines = result.answer.splitlines()
+    seen_lines: set[str] = set()
+    deduplicated: list[str] = []
+    for line in lines:
+        identity = " ".join(line.split()).casefold()
+        if _LABELED_ENTITY_LINE_RE.fullmatch(line) and identity in seen_lines:
+            continue
+        if _LABELED_ENTITY_LINE_RE.fullmatch(line):
+            seen_lines.add(identity)
+        deduplicated.append(line)
+    if len(deduplicated) != len(lines):
+        result = Result(result.task_id, "\n".join(deduplicated))
+
+    candidates = _named_organization_candidates(task.prompt)
     if len(candidates) != 1:
         return result
     candidate = candidates[0]
@@ -89,7 +128,9 @@ def repair_remote_ner_answer(task: Task, result: Result) -> Result:
     if normalized_candidate in normalized_answer:
         return result
 
-    if result.answer[-1].isspace() or result.answer.endswith(";"):
+    if "\n" in result.answer:
+        separator = "" if result.answer.endswith("\n") else "\n"
+    elif result.answer[-1].isspace() or result.answer.endswith(";"):
         separator = "" if result.answer[-1].isspace() else " "
     else:
         separator = "; "

@@ -81,6 +81,53 @@ def test_client_sampling_is_explicit_and_configurable():
     assert payload["chat_template_kwargs"] == {"enable_thinking": True}
 
 
+def test_plain_sentiment_mode_avoids_schema_and_returns_model_text():
+    transport = FakeTransport(
+        {
+            "choices": [
+                {
+                    "message": {
+                        "content": "Positive. Support resolved the complaint quickly."
+                    },
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {},
+        }
+    )
+    result = LlamaClient(
+        transport=transport,
+        structured_sentiment=False,
+    ).generate("review", Category.SENTIMENT)
+    payload = transport.calls[0][1]
+    assert "response_format" not in payload
+    assert "Positive, Negative, or Neutral" in payload["messages"][0]["content"]
+    assert result.content == "Positive — Support resolved the complaint quickly."
+
+
+def test_plain_sentiment_mode_normalizes_mixed_to_allowed_positive_label():
+    transport = FakeTransport(
+        {
+            "choices": [
+                {
+                    "message": {
+                        "content": "Mixed: shipping was late, but the item works."
+                    },
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {},
+        }
+    )
+    result = LlamaClient(
+        transport=transport,
+        structured_sentiment=False,
+    ).generate("review", Category.SENTIMENT)
+    assert result.content == (
+        "Positive — shipping was late, but the item works."
+    )
+
+
 def test_code_prompt_forbids_invented_behavior_and_requires_edge_case_review():
     transport = FakeTransport(
         {
@@ -111,9 +158,18 @@ def test_sampling_config_is_environment_driven_and_strict():
             "TOKENHAWK_LOCAL_PRESENCE_PENALTY": "1.5",
             "TOKENHAWK_LOCAL_SEED": "9",
             "TOKENHAWK_LOCAL_ENABLE_THINKING": "false",
+            "TOKENHAWK_LOCAL_STRUCTURED_SENTIMENT": "false",
         }
     )
-    assert config == LocalSamplingConfig(1.0, 0.9, 12, 1.5, 9, False)
+    assert config == LocalSamplingConfig(
+        temperature=1.0,
+        top_p=0.9,
+        top_k=12,
+        presence_penalty=1.5,
+        seed=9,
+        enable_thinking=False,
+        structured_sentiment=False,
+    )
     with pytest.raises(ValueError):
         LocalSamplingConfig.from_env({"TOKENHAWK_LOCAL_TOP_P": "0"})
 
@@ -242,18 +298,100 @@ def test_sentiment_kernel_fails_closed_on_missing_evidence():
 
 
 def test_server_command_is_resource_bounded_and_has_no_prompt_logs(tmp_path):
+    binary = tmp_path / "llama-server"
+    model = tmp_path / "model.gguf"
     config = LlamaServerConfig(
-        binary=tmp_path / "llama-server",
-        model=tmp_path / "model.gguf",
+        binary=binary,
+        model=model,
         threads=2,
         context_size=4096,
     )
     command = config.command()
+    assert command == (
+        str(binary),
+        "-m",
+        str(model),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8080",
+        "-t",
+        "2",
+        "-c",
+        "4096",
+        "-np",
+        "1",
+        "--log-disable",
+    )
     assert command[command.index("-t") + 1] == "2"
     assert command[command.index("-c") + 1] == "4096"
     assert "--log-disable" in command
     assert "--lora" not in command
     assert "--lora-init-without-apply" not in command
+
+
+def test_server_tuning_knobs_are_environment_driven_and_typed():
+    config = LlamaServerConfig.from_env(
+        {
+            "TOKENHAWK_LOCAL_BATCH_SIZE": "128",
+            "TOKENHAWK_LOCAL_UBATCH_SIZE": "64",
+            "TOKENHAWK_LOCAL_CACHE_TYPE_K": " Q8_0 ",
+            "TOKENHAWK_LOCAL_CACHE_TYPE_V": "f16",
+            "TOKENHAWK_LOCAL_FLASH_ATTENTION": "AUTO",
+            "TOKENHAWK_LOCAL_MMAP": "false",
+        }
+    )
+    assert config.batch_size == 128
+    assert config.ubatch_size == 64
+    assert config.cache_type_k == "q8_0"
+    assert config.cache_type_v == "f16"
+    assert config.flash_attention == "auto"
+    assert config.mmap is False
+    command = config.command()
+    assert command[command.index("-b") + 1] == "128"
+    assert command[command.index("-ub") + 1] == "64"
+    assert command[command.index("--cache-type-k") + 1] == "q8_0"
+    assert command[command.index("--cache-type-v") + 1] == "f16"
+    assert command[command.index("--flash-attn") + 1] == "auto"
+    assert "--no-mmap" in command
+    assert "--mmap" not in command
+    assert command[-1] == "--log-disable"
+
+
+def test_server_explicit_mmap_true_emits_positive_flag():
+    config = LlamaServerConfig.from_env({"TOKENHAWK_LOCAL_MMAP": "true"})
+    command = config.command()
+    assert "--mmap" in command
+    assert "--no-mmap" not in command
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"TOKENHAWK_LOCAL_BATCH_SIZE": "0"},
+        {"TOKENHAWK_LOCAL_BATCH_SIZE": "8193"},
+        {"TOKENHAWK_LOCAL_BATCH_SIZE": "1.5"},
+        {"TOKENHAWK_LOCAL_UBATCH_SIZE": "0"},
+        {"TOKENHAWK_LOCAL_CACHE_TYPE_K": "q2_k"},
+        {"TOKENHAWK_LOCAL_CACHE_TYPE_V": "yes"},
+        {"TOKENHAWK_LOCAL_FLASH_ATTENTION": "true"},
+        {"TOKENHAWK_LOCAL_MMAP": "sometimes"},
+    ],
+)
+def test_server_tuning_environment_rejects_invalid_values(env):
+    with pytest.raises(ValueError):
+        LlamaServerConfig.from_env(env)
+
+
+def test_server_rejects_ubatch_larger_than_batch():
+    config = LlamaServerConfig.from_env(
+        {
+            "TOKENHAWK_LOCAL_BATCH_SIZE": "64",
+            "TOKENHAWK_LOCAL_UBATCH_SIZE": "128",
+        }
+    )
+    with pytest.raises(ValueError, match="ubatch_size cannot exceed batch_size"):
+        config.command()
 
 
 def test_server_adapter_is_optional_inactive_and_environment_driven(tmp_path):
