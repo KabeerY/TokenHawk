@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 408" width="1200" height="408" role="img" aria-labelledby="title desc">
+  <title id="title">TokenHawk · Offline routing</title>
+  <desc id="desc">Stock, pets and debug are solved locally. Review and explain form one unsent batch. The five output rows retain the original order with two placeholders.</desc>
+  <defs>
+    <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <path d="M0 0V6" stroke="#f7f4e9" stroke-width="1.6"/>
+    </pattern>
+    <style>
+      text{font-family:Arial,Helvetica,sans-serif;fill:#14211e}
+      .mono{font-family:'Courier New',monospace;font-size:18px;font-weight:bold;letter-spacing:1.5px}
+      .label{font-size:24px;font-weight:500}
+      .accent{fill:#bb391b}
+      .big{font-size:34px;letter-spacing:-1px;font-weight:bold}
+    </style>
+  </defs>
+  <rect width="1200" height="408" fill="#f7f4e9"/>
+  <!-- Two-colour raptor study -->
+  <circle cx="168" cy="196" r="160" fill="#f75a30"/>
+  <circle cx="168" cy="196" r="160" fill="url(#hatch)"/>
+  <path fill="#14211e" d="M-14 207Q77 102 175 101Q237 96 286 158L321 170L303 178Q383 185 348 260Q337 232 293 239Q269 249 232 306L167 415H-5Z"/>
+  <path fill="#f7f4e9" d="M8 209Q102 121 202 119Q144 124 74 172L115 157ZM56 213Q127 161 180 154L145 164L168 162Z"/>
+  <path fill="#f7f4e9" d="M119 164Q225 145 297 171L267 174L286 178Q260 183 240 195Q217 205 202 187Q190 172 119 164Z"/>
+  <path fill="#14211e" d="M183 162L276 173L256 180Q237 212 212 182Z"/>
+  <path fill="#f75a30" d="M217 170L251 173C248 193 217 191 217 170Z"/>
+  <circle cx="235" cy="174" r="9" fill="#14211e"/>
+  <circle cx="239" cy="172" r="2.7" fill="#f7f4e9"/>
+  <path fill="#f7f4e9" d="M309 184Q364 192 349 243Q345 226 306 225L269 219Q301 211 309 184Z"/>
+  <path fill="#14211e" d="M307 205Q318 188 330 201Q316 199 307 205ZM333 195Q362 207 348 252L337 231Q348 217 333 195Z"/>
+  <path fill="#f7f4e9" d="M283 190Q246 225 210 222L242 206Q209 220 184 211L200 206Q151 212 107 237L173 218Q125 242 73 292L164 236L127 274L183 238L148 286L213 233L186 271L238 231Q275 225 298 233L270 236Q238 252 207 300L216 273L145 364L165 317L75 416H205L285 265L264 270L295 240L318 237Q285 234 258 220Z"/>
+  <path fill="#f7f4e9" d="M-6 291L105 223L38 269L88 250L-6 327L32 286ZM-3 380L121 282L55 346L81 333L-1 411ZM65 390L154 295L97 373L117 361L73 412H45Z"/>
+  <!-- Batch trace: the position of each prompt is kept locally. -->
+  <text class="mono" x="414" y="55">TOKENHAWK / OFFLINE DEMO</text>
+  <text class="mono" x="1155" y="55" text-anchor="end">0 NETWORK CALLS</text>
+  <path d="M414 76H1155" stroke="#14211e" stroke-width="2"/>
+  <g class="label">
+    <text x="414" y="131">Stock</text>
+    <text x="414" y="185">Review</text>
+    <text x="414" y="239">Pets</text>
+    <text x="414" y="293">Explain</text>
+    <text x="414" y="347">Debug</text>
+  </g>
+  <g fill="none" stroke="#14211e" stroke-width="5">
+    <path d="M542 123H620C695 123 693 133 764 133H884"/>
+    <path d="M542 231H610C692 231 693 151 775 151H884"/>
+    <path d="M542 339H589C702 339 705 169 799 169H884"/>
+  </g>
+  <g fill="none" stroke="#f7f4e9" stroke-width="16">
+    <path d="M542 177H590C695 177 701 287 797 287H884M542 285H590C688 285 699 305 790 305H884"/>
+  </g>
+  <path d="M542 177H590C695 177 701 287 797 287H884M542 285H590C688 285 699 305 790 305H884" fill="none" stroke="#df4a24" stroke-width="5"/>
+  <g fill="#14211e">
+    <circle cx="542" cy="123" r="8"/><circle cx="542" cy="231" r="8"/><circle cx="542" cy="339" r="8"/>
+    <path d="M883 126L896 133L883 140ZM883 144L896 151L883 158ZM883 162L896 169L883 176Z"/>
+  </g>
+  <g fill="#df4a24">
+    <circle cx="542" cy="177" r="8"/><circle cx="542" cy="285" r="8"/>
+    <path d="M883 280L896 287L883 294ZM883 298L896 305L883 312Z"/>
+  </g>
+  <text x="921" y="150" class="big">3 solved</text>
+  <text x="921" y="179" font-size="20">Local rules</text>
+  <text x="921" y="295" class="big accent">2 deferred</text>
+  <text x="921" y="324" font-size="20">One unsent batch</text>
+</svg>

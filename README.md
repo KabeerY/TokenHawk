@@ -1,84 +1,70 @@
 # TokenHawk
 
-TokenHawk is a verification-first, token-efficient general-purpose agent for AMD Developer Hackathon ACT II, Track 1.
+**Which prompts are worth a model call?** TokenHawk routes a batch through local Python solvers, optional CPU inference and a shared Fireworks request. A solver can abstain. The output still has to contain one answer per input, in order, before the deadline.
 
-The submitted container reads `/input/tasks.json`, writes `/output/results.json`, and uses only runtime-injected Fireworks configuration. Local inference, deterministic solvers, and validators are used to minimize scored remote tokens while preserving a strong margin above the accuracy gate.
+[Try it offline](#try-it-offline) · [Architecture](docs/ARCHITECTURE.md) · [Experiments](docs/RESEARCH.md) · [LoRA pilot](finetune/README.md) · [Testing](docs/TESTING.md)
 
-## Development status
+Built for **AMD Developer Hackathon ACT II, Track 1**. The challenge covered eight task categories with **2 vCPUs, 4 GB RAM and 10 minutes** per batch. Teams had to clear an accuracy gate before competing on remote token usage.
 
-The complete hybrid path runs in a `linux/amd64` image under the judge's 2 CPU / 4 GiB limits. Certified deterministic paths handle recognized math, logic, and debugging tasks; one lossless indexed MiniMax M3 batch solves the remaining residue, including ordinary code generation. A failure-driven v3 LoRA is enabled only for measured sentiment tasks; ambiguous labels or incoherent evidence fail closed to MiniMax. The base Qwen3.5-2B Q5 model remains available for zero-scored summary-format repair. Strict summary contracts and nested named-event entities are repaired locally without another scored call.
+## Try it offline
 
-The original frozen candidate passed all three manual rubric audits with complete schema-valid output and no fallbacks:
-
-- Organizer retired set: 10/10, 1,205 provider tokens, 3.6 seconds.
-- Representative batch: 19/19, 1,173 provider tokens, 2.8 seconds.
-- Independent eight-category stress set: 22/24, 2,101 provider tokens, 5.2 seconds; this normalizes to about 1,663 tokens for 19 tasks.
-
-The v3 sentiment challenger preserved a 20/20 calibration score and a 20/20 held-out score. Its exact `linux/amd64` image passed all 10 retired organizer tasks manually under 2 CPU / 4 GiB while reducing the Fireworks residue from 1,205 to 1,003 provider tokens. The previously submitted organizer image independently scored 89.5% (17/19) at 2,651 tokens; that immutable rollback tag remains available.
-
-The local literal phrase matcher intentionally under-scores valid paraphrases, so final audits use its objective format/code checks plus manual semantic review. The client selects M3 only from the injected allowlist, sends that exact injected model ID through the injected base URL, and disables M3 reasoning only after live endpoint compatibility measurement.
-
-## Submitted image
-
-The immutable public v3 challenger image is:
-
-```text
-docker.io/kabeer02/tokenhawk:final-v3-84c9ddda
-```
-
-Rollback image: `docker.io/kabeer02/tokenhawk:final-7c22f88`.
-
-It has a public `linux/amd64` manifest and can be pulled without Docker Hub
-credentials:
+From the repository root with Python 3.11+. No install, model download, Docker daemon or API key required.
 
 ```bash
-docker pull --platform linux/amd64 \
-  docker.io/kabeer02/tokenhawk:final-v3-84c9ddda
+python3 -m scripts.demo
 ```
 
-The image contains the runtime and local model required for evaluation. At
-startup it reads `/input/tasks.json`; before exiting successfully it writes
-`/output/results.json`. Fireworks credentials, the proxy base URL, and allowed
-model IDs are supplied only through the organizer-injected environment.
+![Five example tasks split into three local answers and two deferred prompts. The deferred prompts form one unsent batch and get placeholders in the ordered output.](docs/routing.svg)
 
-## Local test
+The [five prompts](examples/tasks.json) exercise the real batch runner. The stock solver computes **665 units**, the constraint solver identifies **Mira**, and the debugger repairs `largest(values)`. The review and physics question reach the cloud boundary. The [demo](scripts/demo.py) builds the request in memory, sends nothing and exposes the fallback text in JSON.
 
 ```bash
-python3 -m pytest
+python3 -m scripts.demo --json
+python3 -m scripts.demo --tasks examples/tasks.json
+python3 -m scripts.compare_runs
 ```
 
-The suite currently contains 309 deterministic tests. No Fireworks credentials
-are needed for it.
+Try changing the starting stock from 800 to 400. The result drops to 365, and the same two prompts are deferred.
 
-Docker smoke testing uses the same resource envelope as judging:
+## What happened under evaluation?
+
+| Historical organizer run | Accuracy | Fireworks tokens |
+| --- | ---: | ---: |
+| Hybrid · deterministic solvers, MiniMax M3, Qwen summary repair | **89.5% (17/19)** | **2,651** |
+| Local only · deterministic solvers and Gemma 4 E2B | 73.7% (14/19) | 0 |
+
+The local-only image passed all ten retired examples in manual review, then missed the leaderboard accuracy gate. The model and routing policy both changed. These observations cannot tell us how many errors a fallback would have fixed. The later Qwen sentiment adapter was evaluated separately. Neither score represents a refreshed final test or a benchmark of this checkout.
+
+**A narrower experiment:** on one matched 12-prompt batch, keeping IDs locally and asking for an ordered array reduced Fireworks usage from 1,005 to 831 tokens (**17.3%**). The more elaborate category-specific protocol cost 1,931 tokens across four calls. [Inspect the raw counts](docs/data/paired-runs.json) or [read the analysis and limitations](docs/RESEARCH.md).
+
+## How the hybrid route works
+
+1. **Check the input.** Reject duplicate IDs and malformed records before doing any model work.
+2. **Solve recognized cases.** Apply bounded arithmetic, search for a unique constraint solution or repair a recognized Python syntax tree. Abstain when a rule cannot establish its conditions.
+3. **Route the rest.** Optionally try a trusted local category through llama.cpp. Batch unresolved prompts and validate the response. Indexed mode keeps the task IDs in process.
+4. **Write once.** Restore order, fill missing entries, validate the result set, then atomically replace `results.json`. A complete file can still contain unanswered tasks.
+
+The eight categories are factual knowledge, math, sentiment, summarization, named entities, debugging, logic and code generation. Only a subset has deterministic rules.
+
+## Explore the repository
+
+| Question | Start here |
+| --- | --- |
+| How does the backend recover from failures? | [Runtime](app/runtime.py) · [Routing policy](app/strategy.py) · [File contract](app/io.py) |
+| What exactly is verified? | [Solvers](app/deterministic.py) · [Validators](app/validators.py) · [Tests](tests/) |
+| How were experiments controlled? | [Evaluation manifest](eval/manifests/v1.json) · [Graders](eval/grading.py) · [Token ledger](experiments/budget.py) |
+| What was trained and rejected? | [Fine-tuning record](finetune/README.md) · [Model inventory](models/README.md) |
+| How do I run the container? | [Offline Docker check](docs/TESTING.md#container-smoke-test) · [Historical recipes](docker/) |
+
+## Run the checks
 
 ```bash
-docker buildx build --platform linux/amd64 -f Dockerfile.lora-v3 \
-  -t tokenhawk:lora-v3 --load .
-docker run --rm --platform linux/amd64 --cpus=2 --memory=4g \
-  -v "$PWD/input:/input:ro" \
-  -v "$PWD/output:/output" \
-  -e FIREWORKS_API_KEY \
-  -e FIREWORKS_BASE_URL \
-  -e ALLOWED_MODELS \
-  tokenhawk:lora-v3
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest
 ```
 
-The final image reads `FIREWORKS_API_KEY`, `FIREWORKS_BASE_URL`, and `ALLOWED_MODELS` from the environment; secrets are never committed or baked into the image.
+The [CI workflow](.github/workflows/ci.yml) covers Python 3.11 and 3.14 and a model-free Docker smoke test. The test suite includes failure handling, ID alignment, model allowlisting, solver regressions and dataset reconstruction. [Testing notes](docs/TESTING.md) explain what these checks can and cannot establish.
 
-For a development experiment, copy `.env.example` to the ignored
-`.env.local`, fill it locally, and source it without printing values:
-
-```bash
-set -a
-source .env.local
-set +a
-```
-
-Then use `scripts/run_remote_experiment.py` with `--balanced-limit` and an
-explicit `--execute`. The user-authorized append-only ledger enforces a global ceiling of 48
-calls and 100,000 provider-reported total tokens. Do not use `--limit 19` on a
-family-ordered bank; it would select one category instead of a representative
-batch.
-
-See `docs/EXPERIMENT_PLAN.md` for the gated experiment and submission policy once generated.
+> **Runtime boundary:** `python3 -m app.main` reads its environment and can make paid calls. The demo and saved-run comparison never construct a Fireworks client. Model weights, adapters, credentials and private logs are excluded from this source tree.

@@ -1,22 +1,20 @@
-# Local model candidates
+# Historical model inventory
 
-Model weights are development/runtime assets and are intentionally ignored by Git.
-Every downloaded file must be recorded in `manifest.json` with its exact byte size
-and SHA-256 before it is eligible for a release image.
+The [manifest](manifest.json) records model sources, SHA-256 digests, sizes and selected development measurements. Its status labels describe individual selection decisions. For example, `selected_code_only` records an early Qwen experiment. The original scored hybrid routed ordinary code generation to MiniMax after a later smoke failure.
 
-Evaluation order:
+| Recipe | Local assets under `models/` | Runtime intent |
+| --- | --- | --- |
+| [Root](../Dockerfile) | None | Model-free batch runner |
+| [Hybrid](../docker/Dockerfile.hybrid) | `Qwen3.5-2B-Q5_K_M.gguf` | Indexed Fireworks batch and optional summary repair |
+| [LoRA v3](../docker/Dockerfile.lora-v3) | Same Qwen file plus `tokenhawk-v3-lora.gguf` | Add a sentiment-only local route |
+| [Gemma](../docker/Dockerfile.gemma-zero) | `gemma-4-E2B_q4_0-it.gguf` | Local-only challenger |
 
-1. `Qwen3.5-4B-UD-Q3_K_XL.gguf` from
-   `unsloth/Qwen3.5-4B-GGUF` (2,436,420,768 bytes). This was the primary
-   candidate, but exact-limit testing rejected it: llama.cpp consumed 99.75% of
-   the 4 GiB cgroup after one request even at a 2K context, and the first factual
-   probe hallucinated the requested nearby lake.
-2. `Qwen3.5-2B-Q5_K_M.gguf` from
-   `unsloth/Qwen3.5-2B-GGUF` (about 1.44 GB). Download only if the 4B candidate
-   misses the memory/runtime frontier or if a paired benchmark can still change the
-   release decision.
+The three specialist recipes use the repository root as their build context. For example, with the required Qwen file verified locally:
 
-The upstream post-trained checkpoints are Apache-2.0 `Qwen/Qwen3.5-4B` and
-`Qwen/Qwen3.5-2B`. Vision projector files are not required for this text-only track.
-The initial runtime candidate is `ggml-org/llama.cpp` release `b9637`; release images
-must pin a digest or copy a verified binary rather than track `latest`.
+```bash
+docker build --platform linux/amd64 -f docker/Dockerfile.hybrid -t tokenhawk:hybrid-review .
+```
+
+Check applicable model terms before obtaining or redistributing assets. Filenames alone cannot establish identity. Compare `shasum -a 256 models/<filename>` with the manifest before building. No weights or adapters are published here. The [pilot](../finetune/README.md) is insufficient to reconstruct the exact v3 adapter.
+
+These recipes build against the current source. Rebuilding one does not reproduce an immutable historical image. See [submission history](../docs/RESEARCH.md#submission-history) for the original tags and evidence boundaries.

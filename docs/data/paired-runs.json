@@ -1,0 +1,124 @@
+[
+  {
+    "source": "e4-minimax-none-natural-semantic12.json",
+    "protocol": "with_ids",
+    "fingerprint_sha256": "17cfc7ef8aff148bea840ad9017bbc9340dbedb9217c961c5e6ae88b25844195",
+    "tasks": 12,
+    "model": "accounts/fireworks/models/minimax-m3",
+    "rubric_passes": 3,
+    "calls": [
+      {
+        "tasks": 12,
+        "failure_stage": null,
+        "usage": {
+          "completion_tokens": 421,
+          "prompt_tokens": 584,
+          "total_tokens": 1005
+        }
+      }
+    ]
+  },
+  {
+    "source": "e4-minimax-none-indexed-semantic12.json",
+    "protocol": "indexed",
+    "fingerprint_sha256": "17cfc7ef8aff148bea840ad9017bbc9340dbedb9217c961c5e6ae88b25844195",
+    "tasks": 12,
+    "model": "accounts/fireworks/models/minimax-m3",
+    "rubric_passes": 9,
+    "calls": [
+      {
+        "tasks": 12,
+        "failure_stage": null,
+        "usage": {
+          "completion_tokens": 371,
+          "prompt_tokens": 460,
+          "total_tokens": 831
+        }
+      }
+    ]
+  },
+  {
+    "source": "e4-minimax-none-kernel-semantic12.json",
+    "protocol": "hawkir",
+    "fingerprint_sha256": "17cfc7ef8aff148bea840ad9017bbc9340dbedb9217c961c5e6ae88b25844195",
+    "tasks": 12,
+    "model": "accounts/fireworks/models/minimax-m3",
+    "rubric_passes": 3,
+    "calls": [
+      {
+        "tasks": 3,
+        "failure_stage": null,
+        "usage": {
+          "completion_tokens": 551,
+          "prompt_tokens": 217,
+          "total_tokens": 768
+        }
+      },
+      {
+        "tasks": 3,
+        "failure_stage": "render",
+        "usage": {
+          "completion_tokens": 147,
+          "prompt_tokens": 313,
+          "total_tokens": 460
+        }
+      },
+      {
+        "tasks": 3,
+        "failure_stage": null,
+        "usage": {
+          "completion_tokens": 98,
+          "prompt_tokens": 286,
+          "total_tokens": 384
+        }
+      },
+      {
+        "tasks": 3,
+        "failure_stage": "parse",
+        "usage": {
+          "completion_tokens": 41,
+          "prompt_tokens": 278,
+          "total_tokens": 319
+        }
+      }
+    ]
+  },
+  {
+    "source": "e4-minimax-indexed-code4-final.json",
+    "protocol": "indexed",
+    "fingerprint_sha256": "2c304bb0941741a4c523ed9657c0e388d7eedc94af51e5b74c07a587a3e0f073",
+    "tasks": 4,
+    "model": "accounts/fireworks/models/minimax-m3",
+    "rubric_passes": 4,
+    "calls": [
+      {
+        "tasks": 4,
+        "failure_stage": null,
+        "usage": {
+          "completion_tokens": 211,
+          "prompt_tokens": 281,
+          "total_tokens": 492
+        }
+      }
+    ]
+  },
+  {
+    "source": "e4-kimi27-indexed-code4-comparison.json",
+    "protocol": "indexed",
+    "fingerprint_sha256": "2c304bb0941741a4c523ed9657c0e388d7eedc94af51e5b74c07a587a3e0f073",
+    "tasks": 4,
+    "model": "accounts/fireworks/models/kimi-k2p7-code",
+    "rubric_passes": 4,
+    "calls": [
+      {
+        "tasks": 4,
+        "failure_stage": null,
+        "usage": {
+          "completion_tokens": 416,
+          "prompt_tokens": 206,
+          "total_tokens": 622
+        }
+      }
+    ]
+  }
+]

@@ -12,5 +12,12 @@ input/
 output/
 reports/
 artifacts/
-models/*.gguf
-
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.egg-info/
+finetune/data/
+outputs/
+dist/
+build/

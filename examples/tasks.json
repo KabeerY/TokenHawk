@@ -1,0 +1,22 @@
+[
+  {
+    "task_id": "stock",
+    "prompt": "A warehouse starts with 800 units. In Q1 it sells 25% of stock. In Q2 it restocks 120 units. In Q3 it sells 55 units. How many units remain at the end of Q3?"
+  },
+  {
+    "task_id": "review",
+    "prompt": "Classify the sentiment and give a one-sentence reason: 'The case is sturdy, but the clasp broke on day two.'"
+  },
+  {
+    "task_id": "pets",
+    "prompt": "Three friends, Mira, Max, and Zoe, each own a different pet: cat, dog, bird. Mira does not own the bird. Zoe owns the dog. Who owns the cat?"
+  },
+  {
+    "task_id": "explain",
+    "prompt": "Why does a metal spoon feel colder than a wooden one at the same room temperature?"
+  },
+  {
+    "task_id": "debug",
+    "prompt": "This function should return the max of a list but has a bug: def largest(values): return values[0]. Find and fix it."
+  }
+]

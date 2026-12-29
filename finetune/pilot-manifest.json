@@ -1,0 +1,46 @@
+{
+  "counts": {
+    "cal": {
+      "code_generation": 32,
+      "named_entity_recognition": 48,
+      "sentiment_classification": 48,
+      "summary_repair": 16
+    },
+    "dev": {
+      "code_generation": 32,
+      "named_entity_recognition": 48,
+      "sentiment_classification": 48,
+      "summary_repair": 16
+    },
+    "train": {
+      "code_generation": 96,
+      "named_entity_recognition": 160,
+      "sentiment_classification": 160,
+      "summary_repair": 64
+    }
+  },
+  "files": {
+    "cal": {
+      "bytes": 198517,
+      "path": "cal.jsonl",
+      "records": 144,
+      "sha256": "c343d88ba403a3b3c7a4c385d897e5a1ca2d6e641a78cf4f800593bf7741f036"
+    },
+    "dev": {
+      "bytes": 197022,
+      "path": "dev.jsonl",
+      "records": 144,
+      "sha256": "89bd7339df8119443a839fa8c8c8e4b24ca9076450d74ee49560c19e77a8de1c"
+    },
+    "train": {
+      "bytes": 671766,
+      "path": "train.jsonl",
+      "records": 480,
+      "sha256": "6b1c5d2dbb0ac0a9dac1888e4d3df7194ac9a82b994772ce7d5dd586d4662b49"
+    }
+  },
+  "record_count": 768,
+  "schema_version": 1,
+  "seed": 20260713,
+  "smoke": false
+}
